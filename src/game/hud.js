@@ -107,6 +107,11 @@ export function createHud() {
         n + 1, e.who.name, e.time === null ? 'Still racing' : n ? `+${(e.time - first).toFixed(1)} s` : formatTime(e.time), formatTime(e.laps.quickest),
       ], e.player)));
     },
+    // The blinking reminder that you can go back on track, and which button does it.
+    rescue(ready, device) {
+      if (shown.get('rescue') !== ready) { shown.set('rescue', ready); $('rescue').hidden = !ready; }
+      set('rescue-key', device === 'pad' ? 'B' : 'R');
+    },
     update(car, laps, now, race) {
       const versus = race.entries.length > 1;
       document.body.toggleAttribute('data-versus', versus);

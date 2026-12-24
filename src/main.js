@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { CIRCUITS } from './tracks/circuits.js';
 import { createTrack } from './tracks/track.js';
 import { createStepper } from './engine/loop.js';
-import { placeCar } from './car/physics.js';
 import { CARS } from './car/cars.js';
 import { createAutopilot } from './car/autopilot.js';
 import { createCarModel, createFleet } from './car/model.js';
@@ -204,14 +203,11 @@ function start(choice, data) {
   function pause() { show('pause'); document.getElementById('resume').focus(); }
   function resume() { show('drive'); document.activeElement?.blur(); }
   function backOnTrack() {
-    const { car } = race.player;
     if (race.state === 'lights') return;
-    // Pick the lane with the most space around it.
-    const space = (lane) => Math.min(...race.entries.filter((e) => !e.player).map((e) => Math.hypot(
-      track.x[car.spot.i] + track.tz[car.spot.i] * lane - e.car.x, track.z[car.spot.i] - track.tx[car.spot.i] * lane - e.car.z)), 99);
-    placeCar(car, car.spot.s, [0, 3, -3].reduce((a, b) => (space(b) > space(a) + 1 ? b : a)));
+    if (!race.comeBack()) { hud.say('ONLY FROM THE SAND', clock, 1); return; }
     visual.reset();
     effects.reset();
+    sound.ui('select');
     snap = true;
   }
 
@@ -317,7 +313,7 @@ function start(choice, data) {
     sun.position.copy(sun.target.position).addScaledVector(sunDirection, 30);
     scenery.userData.update(camera.position, clock);
     effects.resize(renderer.domElement.height, camera.fov);
-    if (screen === 'drive' || screen === 'pause') { hud.update(car, laps, clock, race); hud.lights(race.lights); }
+    if (screen === 'drive' || screen === 'pause') { hud.update(car, laps, clock, race); hud.lights(race.lights); hud.rescue(race.player.canReturn && race.state === 'racing', input.state.device); }
     if (screen === 'results' && (refresh -= dt) <= 0) { refresh = 0.5; hud.results(race); }
     renderer.render(scene, camera);
     sound.update({ screen, race, camera }, dt);

@@ -29,7 +29,8 @@ And five cars:
 
 Race nine opponents over two or three laps on easy, normal or hard, or drive alone in time
 trial. You start last. Choose **Car and circuit** on the title screen to change
-either one. Your choice is remembered, and so is your best lap for each car on
+either one. If you end up in the sand, go back on track with R or B: it costs you a
+few seconds. Your choice is remembered, and so is your best lap for each car on
 each circuit.
 
 | | Keyboard | Gamepad |

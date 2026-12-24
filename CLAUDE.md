@@ -100,7 +100,8 @@ Labels are Feature, Improvement and Bug. Epic is only for the five above.
   `autopilot.js` drives for the tests and `apex.run`.
 - `src/race/`: `race.js` is the rules, the drivers and the difficulty levels,
   `driver.js` how an opponent thinks, `pace.js` how fast each corner can be
-  taken, `contact.js` cars touching, `liveries.js` the paint.
+  taken, `contact.js` cars touching, `comeback.js` getting back on the road,
+  `liveries.js` the paint.
 - `src/audio/`: `engines.js` describes how each engine sounds, `synth.js`
   makes the engine, tyre and crash sounds in code,
   `mix.js` decides how loud each one is, `sound.js` plays them and the music,
