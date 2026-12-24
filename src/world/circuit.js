@@ -241,6 +241,15 @@ function createStart(track) {
   part(span, 0.2, 0.5, 0, 5.3, steel);
   const face = new THREE.MeshLambertMaterial({ map: banner });
   part(span, 1.5, 0.3, 0, 6.15, [steel, steel, steel, steel, face, face]);
+  // Five start lights hang from the gantry.
+  const lamps = [-2, -1, 0, 1, 2].map((n) => {
+    part(0.75, 0.75, 0.3, n * 0.95, 4.78, steel);
+    const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.29, 20), new THREE.MeshBasicMaterial({ color: '#3a1420' }));
+    lamp.position.set(n * 0.95, 4.78, 0.16);
+    gantry.add(lamp);
+    return lamp;
+  });
+  group.userData.setLights = (count) => lamps.forEach((lamp, n) => lamp.material.color.set(n < count ? '#ff2a2a' : '#3a1420'));
   group.add(stand(track, gantry, 1, middle));
   return group;
 }
@@ -316,7 +325,9 @@ function createMarkers(track) {
 
 export function createCircuit(track, ground) {
   const group = new THREE.Group();
-  group.add(createVerge(track, ground), createRoad(track), createKerbs(track), createBarriers(track), createBoards(track), createStart(track), createMarkers(track));
+  const start = createStart(track);
+  group.add(createVerge(track, ground), createRoad(track), createKerbs(track), createBarriers(track), createBoards(track), start, createMarkers(track));
+  group.userData.setLights = start.userData.setLights;
   group.traverse((o) => { o.matrixAutoUpdate = false; o.updateMatrix(); });
   return group;
 }

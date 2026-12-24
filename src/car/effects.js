@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { clamp } from '../engine/maths.js';
 import { AXLE, TRACK_WIDTH } from './model.js';
 
-const PUFFS = 260;
+const PUFFS = 360;
 const SPARKS = 90;
 const MARKS = 700;
 const LINES = 46;
@@ -191,9 +191,10 @@ export function createEffects(scene, camera, track) {
   const streaks = createSpeedLines();
   scene.add(puffs.points, sparks.lines, skids.mesh);
   camera.add(streaks.lines);
-  let owed = 0;
+  const owing = new WeakMap();
 
-  function update(car, input, dt) {
+  // `share` thins out the smoke of the other cars, and only yours leaves marks.
+  function update(car, input, dt, share = 1) {
     const sin = Math.sin(car.heading);
     const cos = Math.cos(car.heading);
     const speed = Math.abs(car.speed);
@@ -203,10 +204,11 @@ export function createEffects(scene, camera, track) {
     const paved = car.surface === 'road' || car.surface === 'kerb';
     const slip = car.airborne ? 0 : clamp((Math.abs(car.slide) - 0.09) / 0.3, 0, 1) * clamp(speed / 14, 0, 1);
     const lockup = !car.airborne && car.speed > 6 && (input.brake > 0.9 ? 0.25 : input.handbrake ? 0.7 : 0);
-    const launch = !car.airborne && input.throttle > 0.8 && car.speed >= 0 && speed < 7 ? 0.5 : 0;
+    // Just a wisp while revving on the grid, so the smoke doesn't hide the car.
+    const launch = !car.airborne && input.throttle > 0.8 && car.speed >= 0 && speed < 7 ? 0.5 * clamp(speed / 3, 0.08, 1) : 0;
     const marks = paved ? Math.max(slip, lockup || 0, launch * 0.7) : 0;
 
-    owed += dt * (paved ? Math.max(slip, launch, (lockup || 0) * 0.4) * 95 : clamp(speed / 25, 0, 1) * 60);
+    let owed = (owing.get(car) ?? 0) + share * dt * (paved ? Math.max(slip, launch, (lockup || 0) * 0.4) * 95 : clamp(speed / 25, 0, 1) * 60);
     while (owed >= 1) {
       owed -= 1;
       const w = wheel(-AXLE, (Math.random() > 0.5 ? 1 : -1) * TRACK_WIDTH);
@@ -216,7 +218,8 @@ export function createEffects(scene, camera, track) {
       if (paved) puffs.spawn(w.x, y, w.z, vx * drag + j(), 0.7 + Math.random() * 1.1, vz * drag + j(), 1 + Math.random() * 0.9, 0.7 + Math.random() * 0.7, 0.24 + marks * 0.3, Math.random() > 0.4 ? '#f3eaf2' : '#dccfe0');
       else puffs.spawn(w.x, y, w.z, vx * 0.4 + j(), 1 + Math.random() * 1.4, vz * 0.4 + j(), 0.9 + Math.random(), 0.6 + Math.random() * 0.6, 0.42, car.surface === 'gravel' ? '#e0c493' : '#a99a63');
     }
-    [1, -1].forEach((side, n) => { const w = wheel(-AXLE, side * TRACK_WIDTH); skids.draw(n, w.x, w.z, marks); });
+    owing.set(car, owed);
+    if (share === 1) [1, -1].forEach((side, n) => { const w = wheel(-AXLE, side * TRACK_WIDTH); skids.draw(n, w.x, w.z, marks); });
 
     if (car.hit > 2) {
       const w = wheel(0.6, 0);
@@ -226,6 +229,10 @@ export function createEffects(scene, camera, track) {
       for (let i = 0; i < clamp(car.hit * 2, 6, 34); i += 1) {
         sparks.spawn(x, car.y + 0.4 + Math.random() * 0.4, z, vx * (0.4 + Math.random() * 0.5) - spot.tz * car.hitSide * Math.random() * 6, 1 + Math.random() * 5, vz * (0.4 + Math.random() * 0.5) + spot.tx * car.hitSide * Math.random() * 6);
       }
+    }
+    if (car.bump > 1.2) {
+      const w = wheel(0, car.bumpSide * 0.85);
+      for (let i = 0; i < clamp(car.bump * 2, 3, 14); i += 1) sparks.spawn(w.x, car.y + 0.35 + Math.random() * 0.4, w.z, vx * 0.8 + Math.random() * 4 - 2, 1 + Math.random() * 3, vz * 0.8 + Math.random() * 4 - 2);
     }
     if (car.landed > 0.25) {
       for (let i = 0; i < 10; i += 1) { const w = wheel(Math.random() * 3 - 1.5, Math.random() * 1.6 - 0.8); sparks.spawn(w.x, car.y + 0.1, w.z, vx * 0.7 + Math.random() * 3 - 1.5, 1 + Math.random() * 2.5, vz * 0.7 + Math.random() * 3 - 1.5); }

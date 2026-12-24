@@ -1,9 +1,11 @@
-// Lap timing. Counts the distance driven along the track, so a lap only
+// Lap timing. `best` can be an older record, and
+// `quickest` is the best lap since this timer started. Counts the distance driven along the track, so a lap only
 // finishes after a full one: turning round at the line doesn't count.
 export function createLaps(length, startS, best = null) {
-  const laps = { current: 0, last: null, best, lap: 0, started: false, finished: 0, isBest: false };
+  const laps = { current: 0, last: null, best, quickest: null, lap: 0, started: false, finished: 0, isBest: false, distance: 0 };
   let s = startS;
   let driven = startS > length / 2 ? startS - length : startS;
+  laps.distance = driven;
   if (driven >= 0) { laps.started = true; laps.lap = 1; }
 
   // Returns true on the step that finishes a lap.
@@ -13,6 +15,7 @@ export function createLaps(length, startS, best = null) {
     if (moved < -length / 2) moved += length;
     s = now;
     driven += moved;
+    laps.distance = driven;
     if (!laps.started) {
       if (driven < 0) return false;
       laps.started = true;
@@ -24,6 +27,7 @@ export function createLaps(length, startS, best = null) {
     if (driven < laps.lap * length) return false;
     const past = moved > 0 ? ((driven - laps.lap * length) / moved) * dt : 0;
     laps.last = laps.current - past;
+    laps.quickest = Math.min(laps.last, laps.quickest ?? Infinity);
     laps.isBest = laps.best === null || laps.last < laps.best;
     if (laps.isBest) laps.best = laps.last;
     laps.current = past;

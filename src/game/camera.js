@@ -27,7 +27,7 @@ export function createChase(camera) {
     const wanted = v.fixed ? car.heading : car.travel + wrapAngle(car.heading - car.travel) * 0.35;
     if (snap) { angle = wanted; height = null; }
     angle += wrapAngle(wanted - angle) * (v.fixed ? 1 : ease(lerp(5, 9, pace), dt));
-    shake = Math.max(shake * Math.exp(-6 * dt), clamp(car.hit / 22, 0, 1), car.landed * 0.6);
+    shake = Math.max(shake * Math.exp(-6 * dt), clamp(car.hit / 22, 0, 1), clamp(car.bump / 14, 0, 0.6), car.landed * 0.6);
     push += (clamp(car.pushForce / 11, -1.5, 1) - push) * ease(4, dt);
 
     const back = v.fixed ? v.back : v.back + push * 0.55 + pace * 0.5;

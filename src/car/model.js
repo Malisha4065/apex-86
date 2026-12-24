@@ -29,7 +29,6 @@ function plan(z) {
 }
 
 // Where each part of the body sits in the paint picture.
-const SCALE = 1.6;
 const SHEET = { w: 1440, h: 928 };
 const REGION = { left: [0, 0, 1024, 256], right: [0, 256, 1024, 256], top: [0, 512, 1024, 416], front: [1024, 0, 416, 256], back: [1024, 256, 416, 256] };
 const TALL = 1.1; // metres of height in the side, front and back pictures
@@ -39,11 +38,11 @@ function sheet(name, fx, fy) {
   return [(x + clamp(fx, 0, 1) * w) / SHEET.w, 1 - (y + clamp(fy, 0, 1) * h) / SHEET.h];
 }
 
-function paintLivery(number) {
-  const { neon } = PALETTE;
-  return paint(SHEET.w * SCALE, SHEET.h * SCALE, (ctx) => {
-    ctx.scale(SCALE, SCALE);
-    ctx.fillStyle = '#f7f3ea';
+function paintLivery(number, look, scale) {
+  const { base, dark, stripes, sponsor, ink, sill, style } = look;
+  return paint(Math.round(SHEET.w * scale), Math.round(SHEET.h * scale), (ctx) => {
+    ctx.scale(scale, scale);
+    ctx.fillStyle = base;
     ctx.fillRect(0, 0, SHEET.w, SHEET.h);
     const px = 1024 / LONG;
     const py = 256 / TALL;
@@ -60,9 +59,9 @@ function paintLivery(number) {
       ctx.arc(x, y, r, 0, 7);
       ctx.fill();
       ctx.lineWidth = r * 0.09;
-      ctx.strokeStyle = neon.navy;
+      ctx.strokeStyle = dark;
       ctx.stroke();
-      ctx.fillStyle = neon.navy;
+      ctx.fillStyle = dark;
       ctx.font = `900 ${r * 1.12}px "Arial Black", Arial, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -77,21 +76,42 @@ function paintLivery(number) {
       ctx.beginPath();
       ctx.rect(ox, oy, w, h);
       ctx.clip();
-      // Stripes sweep up toward the tail.
-      [neon.orange, neon.pink, neon.navy, neon.teal].forEach((colour, i) => {
-        ctx.fillStyle = colour;
-        const g = i * 0.23;
-        ctx.beginPath();
-        ctx.moveTo(X(0.35 - g), Y(0));
-        ctx.lineTo(X(0.12 - g), Y(0));
-        ctx.lineTo(X(-0.95 - g), Y(1.1));
-        ctx.lineTo(X(-0.72 - g), Y(1.1));
-        ctx.fill();
-      });
-      ctx.fillStyle = neon.navy;
+      if (style === 'sweep') {
+        // Stripes sweep up toward the tail.
+        stripes.forEach((colour, i) => {
+          ctx.fillStyle = colour;
+          const g = i * 0.23;
+          ctx.beginPath();
+          ctx.moveTo(X(0.35 - g), Y(0));
+          ctx.lineTo(X(0.12 - g), Y(0));
+          ctx.lineTo(X(-0.95 - g), Y(1.1));
+          ctx.lineTo(X(-0.72 - g), Y(1.1));
+          ctx.fill();
+        });
+      } else if (style === 'band') {
+        // Straight bands along the whole side.
+        [0.12, 0.05, 0.05, 0.03].reduce((y, tall, i) => {
+          ctx.fillStyle = stripes[i];
+          ctx.fillRect(ox, Y(y), w, tall * py);
+          return y - tall - 0.015;
+        }, 0.68);
+      } else {
+        // A solid tail with a slanted edge.
+        stripes.slice(0, 3).forEach((colour, i) => {
+          ctx.fillStyle = colour;
+          const g = -0.28 - i * 0.16;
+          ctx.beginPath();
+          ctx.moveTo(X(g + 0.35), Y(0));
+          ctx.lineTo(X(g - 0.35), Y(1.1));
+          ctx.lineTo(X(BACK), Y(1.1));
+          ctx.lineTo(X(BACK), Y(0));
+          ctx.fill();
+        });
+      }
+      ctx.fillStyle = dark;
       ctx.fillRect(ox, Y(0.29), w, h);
-      text('NEONOL', X(1.28), Y(0.755), 24, neon.pink, 150);
-      text('KORVEX', X(-0.05), Y(0.235), 22, '#ffcf3a', 200);
+      text(sponsor, X(1.28), Y(0.755), 24, ink, 160);
+      text('KORVEX', X(-0.05), Y(0.235), 22, sill, 200);
       roundel(X(0.28), Y(0.6), 46);
       // Panel gaps, door handle and rubbing strip.
       ctx.strokeStyle = 'rgba(20,20,34,.75)';
@@ -128,11 +148,11 @@ function paintLivery(number) {
       const X = (z) => ox + (z - BACK) * px;
       const mid = oy + h / 2;
       const q = h / WIDE;
-      [[neon.orange, -0.36], [neon.pink, -0.22], [neon.navy, -0.08], [neon.teal, 0.06]].forEach(([colour, at]) => {
+      stripes.map((colour, i) => [colour, -0.36 + i * 0.14]).forEach(([colour, at]) => {
         ctx.fillStyle = colour;
         ctx.fillRect(ox, mid + at * q, w, 0.13 * q);
       });
-      ctx.fillStyle = '#f7f3ea';
+      ctx.fillStyle = base;
       ctx.fillRect(X(-0.95), mid - 0.42 * q, 0.6 * px, 0.7 * q);
       ctx.save();
       ctx.translate(X(1.42), mid);
@@ -168,7 +188,7 @@ function paintLivery(number) {
       ctx.fillRect(ox, Y(0.5), w, 4);
       ctx.fillStyle = '#15151f';
       ctx.fillRect(X(-0.46), Y(0.4), 0.92 * q, 0.14 * py);
-      ctx.fillStyle = neon.navy;
+      ctx.fillStyle = dark;
       ctx.fillRect(ox, Y(0.25), w, 60);
     }
     {
@@ -180,9 +200,9 @@ function paintLivery(number) {
       text('APEX 86', X(0), Y(0.728), 19, '#15151f', 94);
       ctx.fillStyle = '#20202e';
       ctx.fillRect(ox, Y(0.56), w, 4);
-      text('KESSLER', X(-0.4), Y(0.49), 22, neon.navy, 130);
-      text('K3 TURBO', X(0.42), Y(0.49), 22, neon.pink, 130);
-      ctx.fillStyle = neon.navy;
+      text('KESSLER', X(-0.4), Y(0.49), 22, ink, 130);
+      text('K3 TURBO', X(0.42), Y(0.49), 22, ink, 130);
+      ctx.fillStyle = dark;
       ctx.fillRect(ox, Y(0.36), w, 80);
     }
   });
@@ -386,28 +406,50 @@ const rimTexture = () => paint(256, 256, (ctx, w) => {
   ctx.fill();
 });
 
-function createWheel(materials) {
+// The car's shapes, merged by material and shared by every car on the grid.
+let shared = null;
+function carParts() {
+  if (shared) return shared;
+  const { body, under } = createShell();
+  const cabin = createCabin();
+  const dark = [
+    // Underside, front lip, side skirts, rear diffuser, mirrors, wing stays and aerial.
+    box(1.62, 0.035, 0.34, 0, 0.165, 2.06), box(0.05, 0.05, 1.7, 0.83, 0.19, 0), box(0.05, 0.05, 1.7, -0.83, 0.19, 0), box(1.3, 0.12, 0.1, 0, 0.27, -2.12),
+    box(0.17, 0.11, 0.08, 0.86, 0.98, 0.5), box(0.17, 0.11, 0.08, -0.86, 0.98, 0.5),
+    box(0.03, 0.16, 0.16, 0.5, 0.98, -1.95, -0.2), box(0.03, 0.16, 0.16, -0.5, 0.98, -1.95, -0.2), box(0.012, 0.3, 0.012, -0.3, 1.5, -0.85, -0.35),
+    // Fills the middle of the car, so you can't see through the wheel arches.
+    box(1.12, 0.5, 3.9, 0, 0.45, 0), under.toNonIndexed(),
+  ];
+  const paintUv = sheet('top', (-0.7 - BACK) / LONG, 0.08);
+  const painted = (geometry) => { const uv = geometry.getAttribute('uv'); for (let i = 0; i < uv.count; i += 1) uv.setXY(i, ...paintUv); return geometry; };
+  const wing = [painted(box(1.5, 0.028, 0.27, 0, 1.065, -1.98, 0.14)), painted(box(0.028, 0.12, 0.3, 0.755, 1.05, -1.98)), painted(box(0.028, 0.12, 0.3, -0.755, 1.05, -1.98))];
+  const nose = FRONT + 0.012;
+  const tail = BACK - 0.012;
   const w = 0.115;
   const profile = [[0.205, -w], [0.29, -w], [WHEEL, -w * 0.72], [WHEEL, w * 0.72], [0.29, w], [0.205, w], [0.2, w * 0.75]].map(([r, y]) => new THREE.Vector2(r, y));
-  const tyre = new THREE.Mesh(new THREE.LatheGeometry(profile, 26).rotateZ(-Math.PI / 2), materials.rubber);
-  const rim = new THREE.Mesh(mergeGeometries([
-    new THREE.CircleGeometry(0.21, 28).rotateY(Math.PI / 2).translate(w * 0.72, 0, 0), new THREE.CircleGeometry(0.21, 28).rotateY(-Math.PI / 2).translate(-w * 0.72, 0, 0),
-  ]), materials.rim);
-  const wheel = new THREE.Group();
-  wheel.add(tyre, rim);
-  tyre.castShadow = true;
-  return wheel;
+  shared = {
+    paint: mergeGeometries([body.toNonIndexed(), cabin.shell, ...wing]),
+    black: mergeGeometries(dark),
+    glass: cabin.glass,
+    strip: cabin.strip,
+    lamp: mergeGeometries([disc(0.078, 0.61, 0.615, nose), disc(0.078, -0.61, 0.615, nose), disc(0.066, 0.41, 0.615, nose), disc(0.066, -0.41, 0.615, nose), disc(0.05, 0.56, 0.35, nose), disc(0.05, -0.56, 0.35, nose)]),
+    metal: mergeGeometries([0.61, -0.61, 0.41, -0.41].map((x) => pipe(Math.abs(x) > 0.5 ? 0.083 : 0.071, 0.03, x, 0.615, nose))
+      .concat([pipe(0.035, 0.12, -0.52, 0.27, tail - 0.03), pipe(0.035, 0.12, -0.43, 0.27, tail - 0.03)])),
+    tail: mergeGeometries([box(0.38, 0.13, 0.02, 0.52, 0.725, tail), box(0.38, 0.13, 0.02, -0.52, 0.725, tail)]),
+    tyre: new THREE.LatheGeometry(profile, 26).rotateZ(-Math.PI / 2),
+    rim: mergeGeometries([new THREE.CircleGeometry(0.21, 28).rotateY(Math.PI / 2).translate(w * 0.72, 0, 0), new THREE.CircleGeometry(0.21, 28).rotateY(-Math.PI / 2).translate(-w * 0.72, 0, 0)]),
+  };
+  return shared;
 }
 
-export function createCarModel(environment, { number = '86' } = {}) {
+function carMaterials(environment) {
   const glossy = (options) => new THREE.MeshStandardMaterial({ envMap: environment, ...options });
-  const materials = {
-    paint: glossy({ map: paintLivery(number), roughness: 0.32, metalness: 0.05, envMapIntensity: 0.75 }),
+  return {
+    paint: (map) => glossy({ map, roughness: 0.32, metalness: 0.05, envMapIntensity: 0.75 }),
     glass: glossy({ color: '#1a1c30', roughness: 0.06, metalness: 0.6, envMapIntensity: 1.3 }),
-    black: glossy({ color: '#17171f', roughness: 0.7, envMapIntensity: 0.4 }),
+    black: glossy({ color: '#17171f', roughness: 0.7, envMapIntensity: 0.4, side: THREE.DoubleSide }),
     metal: glossy({ color: '#c9cbd6', roughness: 0.25, metalness: 0.9 }),
     lamp: new THREE.MeshStandardMaterial({ color: '#fff7df', emissive: '#ffe9b0', emissiveIntensity: 1.1, roughness: 0.2 }),
-    tail: new THREE.MeshStandardMaterial({ color: '#a3121d', emissive: '#ff1a24', emissiveIntensity: 0.35, roughness: 0.3 }),
     rubber: new THREE.MeshLambertMaterial({ color: '#1b1a21' }),
     rim: glossy({ map: rimTexture(), roughness: 0.35, metalness: 0.35 }),
     strip: glossy({ roughness: 0.4, map: paint(512, 80, (ctx, w, h) => {
@@ -420,51 +462,92 @@ export function createCarModel(environment, { number = '86' } = {}) {
       ctx.fillText('KESSLER', w / 2, h / 2 + 3);
     }) }),
   };
+}
+
+// The moving frame of a car: a body that leans, and four wheels.
+function createRig() {
   const root = new THREE.Group();
   root.rotation.order = 'YXZ';
   const chassis = new THREE.Group();
   root.add(chassis);
-  const add = (geometry, material, shadow = true) => {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.castShadow = shadow;
-    chassis.add(mesh);
-    return mesh;
-  };
-
-  const { body, under } = createShell();
-  const cabin = createCabin();
-  add(body, materials.paint);
-  const dark = [
-    // Underside, front lip, side skirts, rear diffuser, mirrors and wing stays.
-    box(1.62, 0.035, 0.34, 0, 0.165, 2.06), box(0.05, 0.05, 1.7, 0.83, 0.19, 0), box(0.05, 0.05, 1.7, -0.83, 0.19, 0), box(1.3, 0.12, 0.1, 0, 0.27, -2.12),
-    box(0.17, 0.11, 0.08, 0.86, 0.98, 0.5), box(0.17, 0.11, 0.08, -0.86, 0.98, 0.5),
-    box(0.03, 0.16, 0.16, 0.5, 0.98, -1.95, -0.2), box(0.03, 0.16, 0.16, -0.5, 0.98, -1.95, -0.2), box(0.012, 0.3, 0.012, -0.3, 1.5, -0.85, -0.35),
-    // Fills the middle of the car, so you can't see through the wheel arches.
-    box(1.12, 0.5, 3.9, 0, 0.45, 0),
-  ];
-  add(mergeGeometries([...dark, under.toNonIndexed()]), materials.black);
-  materials.black.side = THREE.DoubleSide;
-  const paintUv = sheet('top', (-0.7 - BACK) / LONG, 0.08);
-  const painted = (geometry) => { const uv = geometry.getAttribute('uv'); for (let i = 0; i < uv.count; i += 1) uv.setXY(i, ...paintUv); return geometry; };
-  const wing = [painted(box(1.5, 0.028, 0.27, 0, 1.065, -1.98, 0.14)), painted(box(0.028, 0.12, 0.3, 0.755, 1.05, -1.98)), painted(box(0.028, 0.12, 0.3, -0.755, 1.05, -1.98))];
-  add(mergeGeometries([cabin.shell, ...wing]), materials.paint);
-  add(cabin.glass, materials.glass, false);
-  add(cabin.strip, materials.strip, false);
-  const nose = FRONT + 0.012;
-  const tail = BACK - 0.012;
-  add(mergeGeometries([disc(0.078, 0.61, 0.615, nose), disc(0.078, -0.61, 0.615, nose), disc(0.066, 0.41, 0.615, nose), disc(0.066, -0.41, 0.615, nose), disc(0.05, 0.56, 0.35, nose), disc(0.05, -0.56, 0.35, nose)]), materials.lamp, false);
-  add(mergeGeometries([0.61, -0.61, 0.41, -0.41].map((x) => pipe(Math.abs(x) > 0.5 ? 0.083 : 0.071, 0.03, x, 0.615, nose))
-    .concat([pipe(0.035, 0.12, -0.52, 0.27, tail - 0.03), pipe(0.035, 0.12, -0.43, 0.27, tail - 0.03)])), materials.metal, false);
-  const lights = add(mergeGeometries([box(0.38, 0.13, 0.02, 0.52, 0.725, tail), box(0.38, 0.13, 0.02, -0.52, 0.725, tail)]), materials.tail, false);
-
   const wheels = [[TRACK_WIDTH, AXLE], [-TRACK_WIDTH, AXLE], [TRACK_WIDTH, -AXLE], [-TRACK_WIDTH, -AXLE]].map(([x, z], i) => {
     const hub = new THREE.Group();
     hub.position.set(x, WHEEL, z);
     hub.rotation.order = 'YXZ';
-    const wheel = createWheel(materials);
+    const wheel = new THREE.Group();
     hub.add(wheel);
     root.add(hub);
     return { hub, wheel, front: i < 2, side: Math.sign(x) };
   });
-  return { root, chassis, wheels, lights, materials };
+  return { root, chassis, wheels };
+}
+
+export function createCarModel(environment, { number, livery }) {
+  const parts = carParts();
+  const materials = { ...carMaterials(environment), tail: new THREE.MeshStandardMaterial({ color: '#a3121d', emissive: '#ff1a24', emissiveIntensity: 0.35, roughness: 0.3 }) };
+  const rig = createRig();
+  const add = (geometry, material, shadow) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.castShadow = shadow;
+    rig.chassis.add(mesh);
+  };
+  add(parts.paint, materials.paint(paintLivery(number, livery, 1.6)), true);
+  add(parts.black, materials.black, true);
+  for (const name of ['glass', 'strip', 'lamp', 'metal', 'tail']) add(parts[name], materials[name], false);
+  for (const { wheel } of rig.wheels) {
+    const tyre = new THREE.Mesh(parts.tyre, materials.rubber);
+    tyre.castShadow = true;
+    wheel.add(tyre, new THREE.Mesh(parts.rim, materials.rim));
+  }
+  return { ...rig, setBrakes(glow) { materials.tail.emissiveIntensity = 0.35 + glow * 2.85; } };
+}
+
+// All the opponents. Apart from the paint, every part is drawn for the whole
+// field in one go, which keeps a full grid cheap.
+export function createFleet(environment, drivers) {
+  const parts = carParts();
+  const materials = carMaterials(environment);
+  const group = new THREE.Group();
+  const shadeMap = paint(64, 128, (ctx, w, h) => {
+    ctx.filter = 'blur(7px)';
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(13, 13, w - 26, h - 26);
+  });
+  const many = (geometry, material, each = 1) => {
+    const mesh = new THREE.InstancedMesh(geometry, material, drivers.length * each);
+    mesh.frustumCulled = false;
+    group.add(mesh);
+    return mesh;
+  };
+  const bodyParts = ['black', 'glass', 'strip', 'lamp', 'metal'].map((name) => many(parts[name], materials[name]));
+  const tails = many(parts.tail, new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+  const tyres = many(parts.tyre, materials.rubber, 4);
+  const rims = many(parts.rim, materials.rim, 4);
+  const shade = many(new THREE.PlaneGeometry(2.5, 5.2).rotateX(-Math.PI / 2).translate(0.25, 0.03, -0.1),
+    new THREE.MeshBasicMaterial({ color: '#17122e', alphaMap: shadeMap, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }));
+  const dim = new THREE.Color('#8f1019');
+  const bright = new THREE.Color('#ff3a35');
+  const tone = new THREE.Color();
+
+  const models = drivers.map(({ number, livery }, n) => {
+    const rig = createRig();
+    rig.chassis.add(new THREE.Mesh(parts.paint, materials.paint(paintLivery(number, livery, 0.8))));
+    group.add(rig.root);
+    tails.setColorAt(n, dim);
+    return { ...rig, setBrakes(glow) { tails.setColorAt(n, tone.copy(dim).lerp(bright, glow)); tails.instanceColor.needsUpdate = true; } };
+  });
+  return {
+    group,
+    models,
+    // Copies each car's position into the shared parts. Call once per frame.
+    sync() {
+      models.forEach(({ root, chassis, wheels }, n) => {
+        root.updateMatrixWorld(true);
+        for (const mesh of [...bodyParts, tails]) mesh.setMatrixAt(n, chassis.matrixWorld);
+        shade.setMatrixAt(n, root.matrixWorld);
+        wheels.forEach(({ wheel }, k) => { tyres.setMatrixAt(n * 4 + k, wheel.matrixWorld); rims.setMatrixAt(n * 4 + k, wheel.matrixWorld); });
+      });
+      for (const mesh of [...bodyParts, tails, tyres, rims, shade]) mesh.instanceMatrix.needsUpdate = true;
+    },
+  };
 }

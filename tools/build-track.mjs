@@ -95,7 +95,28 @@ const smooth = raw.map((_, i) => {
   }
   return sum / weight;
 });
-const points = line.map((p, i) => [round(p.x, 2), round(smooth[i], 2), round(-p.y, 2), round(p.right, 2), round(p.left, 2)]);
+// --- the racing line, as a sideways offset from the centre (left is positive)
+const ideal = readFileSync(join(folder, 'raceline.csv'), 'utf8').trim().split('\n').slice(1).map((row) => row.split(',').map(Number));
+const offsets = line.map((p, i) => {
+  const a = line[(i - 1 + n) % n];
+  const b = line[(i + 1) % n];
+  const size = Math.hypot(b.x - a.x, b.y - a.y);
+  const side = { x: -(b.y - a.y) / size, y: (b.x - a.x) / size };
+  let best = Infinity;
+  ideal.forEach(([ax, ay], k) => {
+    const [bx, by] = ideal[(k + 1) % ideal.length];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const cross = side.x * dy - side.y * dx;
+    if (Math.abs(cross) < 1e-6) return;
+    const along = ((ax - p.x) * dy - (ay - p.y) * dx) / cross;
+    const t = ((ax - p.x) * side.y - (ay - p.y) * side.x) / cross;
+    if (t >= 0 && t <= 1 && Math.abs(along) < Math.abs(best)) best = along;
+  });
+  if (Math.abs(best) > 9) throw new Error(`no racing line at point ${i}`);
+  return best;
+});
+const points = line.map((p, i) => [round(p.x, 2), round(smooth[i], 2), round(-p.y, 2), round(p.right, 2), round(p.left, 2), round(offsets[i], 2)]);
 
 const terrain = { ...TERRAIN, heights: [] };
 for (let row = 0; row < TERRAIN.rows; row += 1) {

@@ -1,5 +1,5 @@
 // Plays the game in a separate Chrome with key presses, and reports errors,
-// the frame rate and how the lap went. Start `npm run dev` first.
+// the frame rate and how the race went. Start `npm run dev` first.
 //   npm run playtest -- [seconds] [folder for screenshots]
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -84,7 +84,7 @@ try {
       graphics: gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),
       size: [apex.renderer.domElement.width, apex.renderer.domElement.height].join(' x '), resolution: apex.resolution.scale,
       fps: Math.round(1000 * gaps.length / gaps.reduce((a, b) => a + b)), slowest1in20: Math.round(sorted[Math.floor(sorted.length * 0.95)]) + ' ms',
-      metres: Math.round(car.spot.s), topSpeed: Math.round(top * 3.6), hits, offRoadFrames: off, laps: apex.laps.finished, best: apex.laps.best,
+      metres: Math.round(car.spot.s), topSpeed: Math.round(top * 3.6), hits, offRoadFrames: off, place: apex.race.player.place, raceTime: Math.round(apex.race.clock), contacts: apex.race.contacts, laps: apex.laps.finished, best: apex.laps.best,
     };`);
   await shoot('driving');
   console.log(report);

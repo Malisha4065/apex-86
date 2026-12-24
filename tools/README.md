@@ -18,6 +18,7 @@ one folder holding:
 
 - `BrandsHatch.csv` from the `tracks` folder of the
   [racetrack database](https://github.com/TUMFTM/racetrack-database)
+- `raceline.csv`: `BrandsHatch.csv` from that database's `racelines` folder
 - `osm.json`: the area's raceways, buildings, woods and trees from the
   [Overpass API](https://overpass-api.de), saved with `out geom`
 - `t_<x>_<y>.png`: height tiles at zoom 15, from

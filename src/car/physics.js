@@ -40,8 +40,8 @@ export function placeCar(car, s, offset = 0) {
     z: track.z[i] - track.tx[i] * offset,
     heading, travel: heading, speed: 0, slide: 0, sideForce: 0, pushForce: 0, yaw: 0,
     drift: 0, drifting: false, driftSide: 0, driftIdle: 0,
-    gear: 1, revs: 0.2, shifting: 0, climb: 0, airborne: false, surface: 'road', stuck: 0,
-    hit: 0, hitSide: 0, landed: 0,
+    gear: 1, revs: 0.2, shifting: 0, climb: 0, airborne: false, surface: 'road',
+    hit: 0, hitSide: 0, landed: 0, tow: 0, bump: 0, bumpSide: 0,
   });
   track.locate(car.x, car.z, car.spot);
   car.y = track.groundHeight(car.x, car.z, car.spot);
@@ -84,6 +84,7 @@ export function stepCar(car, input, dt) {
   const ground = SURFACE[car.surface];
   car.hit = 0;
   car.landed = 0;
+  car.bump = 0;
   updateDrift(car, input, dt);
   updateGears(car, input, dt);
 
@@ -93,10 +94,11 @@ export function stepCar(car, input, dt) {
   const wheels = car.airborne ? 0 : 1;
 
   // --- speeding up and slowing down
-  const fade = 1 - (v / setup.topSpeed) ** 1.8;
+  // Tucked in behind another car there's less air to push.
+  const fade = 1 - (v / (setup.topSpeed * (1 + 0.07 * car.tow))) ** 1.8;
   let push = 0;
   if (forward) {
-    push = throttle * setup.push * ground.push * fade * (car.shifting ? 0.25 : 1);
+    push = throttle * setup.push * (1 + 0.12 * car.tow) * ground.push * fade * (car.shifting ? 0.25 : 1);
     if (v > 0.4) push -= brake * setup.brakes * Math.sqrt(ground.grip);
     else if (brake > 0.1 && throttle < 0.1) push -= 5;
     if (input.handbrake && v > 1) push -= car.drifting ? 2.5 : 9;
@@ -199,6 +201,14 @@ function hitBarrier(car) {
     car.hitSide = side;
   }
   track.locate(car.x, car.z, spot);
+}
+
+// Finds a car's place again after something else has moved it.
+export function settleCar(car) {
+  const { track } = car;
+  track.locate(car.x, car.z, car.spot);
+  hitBarrier(car);
+  if (!car.airborne) car.y = track.groundHeight(car.x, car.z, car.spot);
 }
 
 // Smoothed controls for keys, which are only ever fully on or off.

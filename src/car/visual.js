@@ -21,12 +21,13 @@ export function createCarVisual(model) {
   let lean = 0;
   let shift = 0;
   let first = true;
+  let lit = null;
 
   function reset() { first = true; for (const s of [roll, dive, bounce]) { s.at = 0; s.speed = 0; } }
 
   function update(car, input, dt) {
     const { track } = car;
-    const { root, chassis, wheels, materials } = model;
+    const { root, chassis, wheels } = model;
     const sin = Math.sin(car.heading);
     const cos = Math.cos(car.heading);
     const height = (ahead, left) => track.groundHeight(car.x + sin * ahead + cos * left, car.z + cos * ahead - sin * left);
@@ -43,6 +44,7 @@ export function createCarVisual(model) {
     shift = car.shifting;
     if (car.landed) { bounce.speed -= 2.2 * car.landed; dive.speed += 0.8 * car.landed; }
     if (car.hit > 2) roll.speed += car.hitSide * clamp(car.hit * 0.25, 0.4, 3);
+    if (car.bump > 0.8) roll.speed += car.bumpSide * clamp(car.bump * 0.2, 0.2, 1.6);
     const rough = car.surface === 'grass' || car.surface === 'gravel' ? 0.02 : car.surface === 'kerb' ? 0.012 : 0.0015;
     const buzz = clamp(Math.abs(car.speed) / 20, 0, 1) * rough;
     pull(roll, clamp(car.sideForce * 0.0062, -0.13, 0.13), 130, 13, dt);
@@ -62,7 +64,7 @@ export function createCarVisual(model) {
       if (front || !locked) wheel.rotation.x = spin;
     }
     const braking = input.brake > 0.05 && car.speed > 0.2;
-    materials.tail.emissiveIntensity += ((braking ? 3.2 : 0.35) - materials.tail.emissiveIntensity) * ease(25, dt);
+    if (braking !== lit) { lit = braking; model.setBrakes(braking ? 1 : 0); }
   }
   return { update, reset };
 }

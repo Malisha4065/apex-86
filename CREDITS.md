@@ -7,7 +7,7 @@ game. The cars, teams and sponsors are invented.
 
 Built by `tools/build-track.mjs` from:
 
-- **Centre line and road widths:** [TUMFTM racetrack-database](https://github.com/TUMFTM/racetrack-database),
+- **Centre line, road widths and racing line:** [TUMFTM racetrack-database](https://github.com/TUMFTM/racetrack-database),
   Technical University of Munich, licensed under LGPL-3.0. Its centre lines
   come from OpenStreetMap.
 - **Corner positions, woods, trees and buildings:** © [OpenStreetMap](https://www.openstreetmap.org/copyright)

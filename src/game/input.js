@@ -8,17 +8,20 @@ const KEYS = {
 const TAPS = { KeyR: 'reset', KeyC: 'camera', Escape: 'pause', KeyP: 'pause', Enter: 'start' };
 const PAD_TAPS = { 1: 'reset', 3: 'camera', 9: 'pause', 0: 'start' };
 
-export function createInput(onTap) {
+// `driving` says whether the keys belong to the car or to the menus.
+export function createInput(onTap, driving = () => true) {
   const held = new Set();
   const pressed = new Set();
   const state = { steer: 0, throttle: 0, brake: 0, handbrake: false, device: 'keys' };
 
   addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    const name = KEYS[event.code];
-    if (name || TAPS[event.code]) event.preventDefault();
+    const name = driving() ? KEYS[event.code] : null;
+    // On a menu, Enter presses whichever button is selected.
+    const tap = event.code === 'Enter' && event.target?.closest?.('button, a, input') ? null : TAPS[event.code];
+    if (name || tap) event.preventDefault();
     if (name) { held.add(name); state.device = 'keys'; }
-    if (TAPS[event.code] && !event.repeat) onTap(TAPS[event.code]);
+    if (tap && !event.repeat) onTap(tap);
   });
   addEventListener('keyup', (event) => { if (KEYS[event.code]) held.delete(KEYS[event.code]); });
   addEventListener('blur', () => held.clear());
@@ -55,5 +58,5 @@ export function createInput(onTap) {
     state.handbrake = held.has('drift');
     return state;
   }
-  return { poll, read, state };
+  return { poll, read, state, release() { held.clear(); Object.assign(state, { steer: 0, throttle: 0, brake: 0, handbrake: false }); } };
 }

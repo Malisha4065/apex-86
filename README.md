@@ -8,8 +8,9 @@ An arcade racing game for desktop browsers. Pick a real circuit, pick a classic
 - Cars inspired by the racers of the era
 - An 80s look and soundtrack
 
-So far you can drive one car around Brands Hatch against the clock. Opponents
-come next.
+So far there is one circuit, Brands Hatch, and one car, the Kessler K3. Race
+nine opponents over three laps on easy, normal or hard, or drive alone in time
+trial. You start last.
 
 | | Keyboard | Gamepad |
 | --- | --- | --- |

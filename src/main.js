@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import brandsHatch from './tracks/brands-hatch.json';
 import { createTrack } from './tracks/track.js';
 import { createStepper } from './engine/loop.js';
-import { createCar, placeCar, stepCar } from './car/physics.js';
+import { placeCar } from './car/physics.js';
 import { createAutopilot } from './car/autopilot.js';
-import { createCarModel } from './car/model.js';
+import { createCarModel, createFleet } from './car/model.js';
 import { createCarVisual } from './car/visual.js';
 import { createEffects } from './car/effects.js';
 import { createCircuit } from './world/circuit.js';
@@ -15,14 +15,18 @@ import { groundTexture } from './world/textures.js';
 import { createChase } from './game/camera.js';
 import { createHud } from './game/hud.js';
 import { createInput } from './game/input.js';
-import { createLaps } from './game/laps.js';
+import { LIVERIES } from './race/liveries.js';
+import { FIELD, LEVELS, YOU, createRace } from './race/race.js';
 import { createResolution } from './engine/resolution.js';
 
 const canvas = document.getElementById('view');
 const BEST = 'apex-86.best.brands-hatch';
+const LEVEL = 'apex-86.level';
 const store = {
   read() { try { return Number(localStorage.getItem(BEST)) || null; } catch { return null; } },
   write(v) { try { localStorage.setItem(BEST, String(v)); } catch { /* private window: the best lap just isn't kept */ } },
+  level() { try { const v = localStorage.getItem(LEVEL); return v in LEVELS ? v : null; } catch { return null; } },
+  keepLevel(v) { try { localStorage.setItem(LEVEL, v); } catch { /* same */ } },
 };
 
 function start() {
@@ -56,79 +60,149 @@ function start() {
   const track = createTrack(brandsHatch);
   const ground = new THREE.MeshLambertMaterial({ map: groundTexture(), vertexColors: true });
   const scenery = createScenery(track, ground);
-  scene.add(createCircuit(track, ground), scenery);
+  const circuit = createCircuit(track, ground);
+  scene.add(circuit, scenery);
 
-  const GRID = track.length - 46;
-  const LANE = 2.4;
-  const car = createCar(track, GRID, LANE);
-  const model = createCarModel(environment);
-  model.root.traverse((o) => { o.receiveShadow = false; });
+  const model = createCarModel(environment, { number: YOU.number, livery: LIVERIES[YOU.number] });
   scene.add(model.root);
   const visual = createCarVisual(model);
+  // One set of opponent cars is kept, and handed to the drivers of each race.
+  const fleet = createFleet(environment, FIELD.map(({ number }) => ({ number, livery: LIVERIES[number] })));
+  scene.add(fleet.group);
+  const rivals = FIELD.map((who, n) => ({ who, visual: createCarVisual(fleet.models[n]) }));
   const effects = createEffects(scene, camera, track);
   const chase = createChase(camera);
   const hud = createHud(track);
-  const pilot = createAutopilot(track, { pace: 0.82 });
 
+  const RACE_LAPS = 3;
+  const STILL = { steer: 0, throttle: 0, brake: 0, handbrake: false };
+  const SHOW = { skill: 0.93, bold: 0.6, nerve: 1, seed: 9 };
   let screen = 'title';
-  let laps = createLaps(track.length, GRID, store.read());
+  let versus = true;
+  let race;
+  let level = store.level() ?? 'normal';
   let clock = 0;
   let wrongWay = 0;
   let snap = true;
+  let placed = { now: 0, since: 0, told: 0 };
+  let refresh = 0;
 
-  function show(name) { screen = name; hud.screen(name); }
-  function toGrid() {
-    placeCar(car, GRID, LANE);
-    laps = createLaps(track.length, GRID, store.read());
+  function show(name) { screen = name; hud.screen(name); if (name !== 'drive') input.release(); }
+  function newRace(options) {
+    race = createRace(track, { best: store.read(), seed: Math.floor(Math.random() * 1e6), level, ...options });
+    for (const e of race.entries) e.colour = LIVERIES[e.who.number].style === 'split' ? LIVERIES[e.who.number].stripes[0] : LIVERIES[e.who.number].base;
+    for (const rival of rivals) { rival.entry = race.entries.find((e) => e.who === rival.who); rival.visual.reset(); }
+    fleet.group.visible = race.entries.length > 1;
+    visual.reset();
+    effects.reset();
+    hud.hush();
+    placed = { now: race.player.place, since: 0, told: race.player.place };
+    wrongWay = 0;
+    snap = true;
+  }
+  function drive(withRivals = versus) {
+    versus = withRivals;
+    if (versus) newRace({ laps: RACE_LAPS });
+    else { newRace({ laps: Infinity, field: [], rolling: true }); hud.say('GO!', clock, 1.4, 'good'); }
+    show('drive');
+    document.activeElement?.blur();
+  }
+  // The title screen has a race going on behind it.
+  function toTitle() { newRace({ laps: Infinity, rolling: true }); show('title'); document.getElementById('drive').focus(); }
+  function pause() { show('pause'); document.getElementById('resume').focus(); }
+  function resume() { show('drive'); document.activeElement?.blur(); }
+  function backOnTrack() {
+    const { car } = race.player;
+    if (race.state === 'lights') return;
+    // Pick the lane with the most space around it.
+    const space = (lane) => Math.min(...race.entries.filter((e) => !e.player).map((e) => Math.hypot(
+      track.x[car.spot.i] + track.tz[car.spot.i] * lane - e.car.x, track.z[car.spot.i] - track.tx[car.spot.i] * lane - e.car.z)), 99);
+    placeCar(car, car.spot.s, [0, 3, -3].reduce((a, b) => (space(b) > space(a) + 1 ? b : a)));
     visual.reset();
     effects.reset();
     snap = true;
   }
-  function drive() { toGrid(); show('drive'); hud.say('GO!', clock, 1.4, 'good'); document.activeElement?.blur(); }
-  function toTitle() { placeCar(car, 3500); visual.reset(); effects.reset(); show('title'); document.getElementById('drive').focus(); }
-  function pause() { show('pause'); document.getElementById('resume').focus(); }
-  function resume() { show('drive'); document.activeElement?.blur(); }
 
   const input = createInput((tap) => {
-    if (tap === 'start' && input.state.device === 'pad') { if (screen === 'title') drive(); else if (screen === 'pause') resume(); }
-    else if (tap === 'start' && screen === 'title') drive();
+    if (tap === 'start') { if (screen === 'title' || screen === 'results') drive(true); else if (screen === 'pause') resume(); }
     else if (tap === 'pause') { if (screen === 'drive') pause(); else if (screen === 'pause') resume(); }
     else if (tap === 'camera' && screen === 'drive') { hud.say(chase.next(), clock, 0.8); snap = true; }
-    else if (tap === 'reset' && screen === 'drive') { placeCar(car, car.spot.s); visual.reset(); effects.reset(); snap = true; }
-  });
-  document.getElementById('drive').onclick = drive;
-  document.getElementById('resume').onclick = resume;
-  document.getElementById('restart').onclick = drive;
-  document.getElementById('quit').onclick = toTitle;
+    else if (tap === 'reset' && screen === 'drive') backOnTrack();
+  }, () => screen === 'drive');
+  const click = (id, action) => { document.getElementById(id).onclick = action; };
+  click('drive', () => drive(true));
+  click('trial', () => drive(false));
+  click('resume', resume);
+  click('restart', () => drive());
+  click('quit', toTitle);
+  click('again', () => drive(true));
+  click('leave', toTitle);
+  for (const choice of document.querySelectorAll('[name="level"]')) {
+    choice.checked = choice.value === level;
+    choice.onchange = () => { level = choice.value; store.keepLevel(level); };
+  }
   document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'drive') pause(); });
 
   function step(dt, forced) {
     if (screen === 'pause') return;
     clock += dt;
-    const controls = forced ?? (screen === 'title' ? pilot(car) : input.read(car.speed, dt));
-    stepCar(car, controls, dt);
-    visual.update(car, controls, dt);
-    effects.update(car, controls, dt);
-    if (screen !== 'drive') return;
-    if (laps.update(car.spot.s, dt)) {
+    const me = race.player;
+    const { car, laps } = me;
+    const driving = screen === 'drive';
+    const controls = driving ? forced ?? input.read(car.speed, dt) : STILL;
+    race.update(controls, dt, driving ? null : SHOW);
+    visual.update(car, me.input, dt);
+    effects.update(car, me.input, dt);
+    if (!driving) return;
+
+    if (race.started && versus) hud.say('GO!', clock, 1.2, 'good');
+    if (me.lapped) {
       if (laps.isBest) store.write(laps.best);
-      hud.say(laps.isBest ? 'BEST LAP!' : 'LAP DONE', clock, 2.6, laps.isBest ? 'good' : '');
+      if (versus && laps.lap === race.laps) hud.say('FINAL LAP', clock, 2.4, 'good');
+      else if (!versus || laps.isBest) hud.say(laps.isBest ? 'BEST LAP!' : 'LAP DONE', clock, 2.4, laps.isBest ? 'good' : '');
+    }
+    if (me.justFinished) {
+      hud.hush();
+      show('results');
+      refresh = 0;
+      document.getElementById('again').focus();
+      return;
+    }
+    // Call out a place gained, once it has held for a moment.
+    if (me.place !== placed.now) { placed.now = me.place; placed.since = clock; }
+    if (placed.now !== placed.told && clock - placed.since > 0.8) {
+      if (placed.now < placed.told && race.clock > 6) hud.say(`${hud.ordinal(placed.now)}!`, clock, 0.9, 'good');
+      placed.told = placed.now;
     }
     const facing = Math.sin(car.travel) * car.spot.tx + Math.cos(car.travel) * car.spot.tz;
     wrongWay = car.speed > 6 && facing < -0.3 ? wrongWay + dt : 0;
-    if (wrongWay > 1) { hud.say('WRONG WAY', clock, 0.6, 'bad'); wrongWay = 0.5; }
+    if (wrongWay > 1) { hud.say('WRONG WAY', clock, 0.9, 'bad'); wrongWay = 0.3; }
   }
 
   function frame(dt) {
-    if (screen === 'title') chase.showOff(car, dt);
-    else chase.update(car, screen === 'pause' ? 0 : dt, { snap });
+    const { car, laps } = race.player;
+    const moving = screen !== 'pause';
+    if (screen === 'title' || screen === 'results') chase.showOff(car, dt);
+    else chase.update(car, moving ? dt : 0, { snap });
     snap = false;
-    if (screen !== 'pause') effects.frame(car, dt, screen === 'drive');
+    if (moving) {
+      const calm = Math.min(dt, 1 / 30);
+      for (const { entry, visual: look } of rivals) {
+        if (!entry) continue;
+        look.update(entry.car, entry.input, calm);
+        const near = Math.hypot(entry.car.x - camera.position.x, entry.car.z - camera.position.z) < 120;
+        if (near) effects.update(entry.car, entry.input, calm, 0.4);
+      }
+      effects.frame(car, dt, screen === 'drive');
+    }
+    if (fleet.group.visible) fleet.sync();
+    circuit.userData.setLights(race.lights);
     sun.target.position.set(car.x, car.y, car.z);
     sun.position.copy(sun.target.position).addScaledVector(sunDirection, 30);
     scenery.userData.update(camera.position);
     effects.resize(renderer.domElement.height, camera.fov);
-    if (screen !== 'title') hud.update(car, laps, clock);
+    if (screen === 'drive' || screen === 'pause') { hud.update(car, laps, clock, race); hud.lights(race.lights); }
+    if (screen === 'results' && (refresh -= dt) <= 0) { refresh = 0.5; hud.results(race); }
     renderer.render(scene, camera);
   }
 
@@ -149,9 +223,16 @@ function start() {
   if (import.meta.env.DEV) {
     // For testing in the console: apex.run(10) drives ten seconds at once.
     window.apex = {
-      car, track, renderer, camera, scene, resolution, drive, pause, get laps() { return laps; },
-      run(seconds, controls) { const auto = createAutopilot(track); for (let t = 0; t < seconds; t += 1 / 120) { step(1 / 120, controls ?? auto(car)); if (Math.round(t * 120) % 2 === 0) { chase.update(car, 1 / 60); effects.frame(car, 1 / 60, true); } } frame(1 / 60); },
-      scenery,
+      track, renderer, camera, scene, resolution, drive, pause, toTitle,
+      get race() { return race; }, get car() { return race.player.car; }, get laps() { return race.player.laps; }, get screen() { return screen; },
+      run(seconds, controls) {
+        const auto = createAutopilot(track);
+        for (let n = 0; n < seconds * 120; n += 1) {
+          step(1 / 120, controls ?? { ...auto(race.player.car) });
+          if (n % 2) frame(1 / 60);
+        }
+        frame(1 / 60);
+      },
     };
   }
 }

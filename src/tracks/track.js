@@ -51,7 +51,7 @@ export function createTrack(data) {
   const fine = [];
   for (let i = 0; i < m; i += 1) {
     const p = [source[(i - 1 + m) % m], source[i], source[(i + 1) % m], source[(i + 2) % m]];
-    for (let t = 0; t < 1; t += 0.05) fine.push([0, 1, 2, 3, 4].map((c) => spline(p[0][c], p[1][c], p[2][c], p[3][c], t)));
+    for (let t = 0; t < 1; t += 0.05) fine.push([0, 1, 2, 3, 4, 5].map((c) => spline(p[0][c], p[1][c], p[2][c], p[3][c], t)));
   }
   const reach = [0];
   for (let i = 0; i < fine.length; i += 1) {
@@ -62,14 +62,14 @@ export function createTrack(data) {
   const length = reach[fine.length];
   const count = Math.round(length / SPACING);
   const step = length / count;
-  const [x, y, z, right, left] = [0, 1, 2, 3, 4].map(() => new Float32Array(count));
+  const [x, y, z, right, left, ideal] = [0, 1, 2, 3, 4, 5].map(() => new Float32Array(count));
   for (let i = 0, j = 0; i < count; i += 1) {
     const s = i * step;
     while (reach[j + 1] < s) j += 1;
     const t = (s - reach[j]) / (reach[j + 1] - reach[j]);
     const a = fine[j];
     const b = fine[(j + 1) % fine.length];
-    [x, y, z, right, left].forEach((list, c) => { list[i] = lerp(a[c], b[c], t); });
+    [x, y, z, right, left, ideal].forEach((list, c) => { list[i] = lerp(a[c], b[c], t); });
   }
 
   const at = (i) => ((i % count) + count) % count;
@@ -179,6 +179,8 @@ export function createTrack(data) {
     const wall = blur(widest(wanted, 5, 5, Math.min), 5);
     return { wall, trap: extra.map((e) => (e > 0.45 ? 1 : 0)), edge: wall.map((w, i) => Math.min(w + 7, Math.max(room[i], w + 0.5))) };
   }
+  // The racing line, kept a car's width inside the road.
+  const line = blur(ideal.map((o, i) => clamp(o, -(right[i] - 1.25), left[i] - 1.25)), 4);
   const leftSide = barrier(1, left);
   const rightSide = barrier(-1, right);
 
@@ -192,7 +194,7 @@ export function createTrack(data) {
   }
 
   return {
-    name: data.name, data, length, count, step, at, x, y, z, tx, tz, left, right, curve, bank,
+    name: data.name, data, length, count, step, at, x, y, z, tx, tz, left, right, curve, bank, line,
     leftSide, rightSide, locate, surface, groundHeight, naturalHeight, halfWidth, mix,
     wallAt: (spot) => mix((spot.offset > 0 ? leftSide : rightSide).wall, spot),
     headingAt: (i) => Math.atan2(tx[at(i)], tz[at(i)]),

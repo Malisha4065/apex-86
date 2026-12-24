@@ -11,6 +11,9 @@
     <canvas id="view"></canvas>
 
     <section id="hud" aria-label="Race display">
+      <p id="position"><span id="place">10</span><small id="field">/10</small></p>
+      <ol id="tower" aria-label="Running order"></ol>
+      <p id="lights" hidden><i></i><i></i><i></i><i></i><i></i></p>
       <dl id="times">
         <div><dt>Lap</dt><dd id="lap">-</dd></div>
         <div class="big"><dt>Time</dt><dd id="current">0:00.0</dd></div>
@@ -28,8 +31,17 @@
 
     <section id="title">
       <h1>APEX <b>86</b></h1>
-      <p class="where">Brands Hatch · Kessler K3 Turbo</p>
-      <button id="drive" type="button">Drive</button>
+      <p class="where">Brands Hatch · 3 laps · 10 cars</p>
+      <div class="row">
+        <button id="drive" type="button">Race</button>
+        <button id="trial" type="button" class="quiet">Time trial</button>
+      </div>
+      <fieldset id="level">
+        <legend>Opponents</legend>
+        <label><input type="radio" name="level" value="easy" /><span>Easy</span></label>
+        <label><input type="radio" name="level" value="normal" /><span>Normal</span></label>
+        <label><input type="radio" name="level" value="hard" /><span>Hard</span></label>
+      </fieldset>
       <ul class="keys">
         <li><kbd>↑</kbd><kbd>↓</kbd> Accelerate, brake</li>
         <li><kbd>←</kbd><kbd>→</kbd> Steer</li>
@@ -47,6 +59,18 @@
       <button id="resume" type="button">Carry on</button>
       <button id="restart" type="button" class="quiet">Restart from the grid</button>
       <button id="quit" type="button" class="quiet">Title screen</button>
+    </section>
+
+    <section id="results">
+      <h2 id="verdict"></h2>
+      <table>
+        <thead><tr><th>Pos</th><th>Driver</th><th>Time</th><th>Best lap</th></tr></thead>
+        <tbody id="board"></tbody>
+      </table>
+      <div class="row">
+        <button id="again" type="button">Race again</button>
+        <button id="leave" type="button" class="quiet">Title screen</button>
+      </div>
     </section>
 
     <p id="loading">Building Brands Hatch…</p>

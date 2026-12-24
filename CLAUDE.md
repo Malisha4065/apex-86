@@ -87,13 +87,19 @@ Labels are Feature, Improvement and Bug. Epic is only for the five above.
   the car and the scenery always agree.
 - `src/car/`: `physics.js` is the handling, with its numbers at the top.
   `model.js` builds the car, `visual.js` moves the body, `effects.js` is smoke,
-  sparks and skids. `autopilot.js` drives the title screen and the tests.
+  sparks and skids. `autopilot.js` drives for the tests and `apex.run`.
+- `src/race/`: `race.js` is the rules, the drivers and the difficulty levels,
+  `driver.js` how an opponent thinks, `pace.js` how fast each corner can be
+  taken, `contact.js` cars touching, `liveries.js` the paint.
 - `src/world/`: road, scenery, sky, and textures painted in code.
 - `src/game/`: camera, controls, laps and the on-screen display.
 - `tools/`: the track builder and the play-test. See `tools/README.md`.
 
-Keep `track.js`, `physics.js`, `autopilot.js` and `laps.js` free of graphics, so
-the tests can run them.
+Opponents drive the same car as the player and only differ in how hard they
+push. Don't give them extra speed or grip.
+
+Keep `track.js`, `physics.js`, `autopilot.js`, `laps.js` and all of `src/race/`
+free of graphics, so the tests can run them.
 
 ## This repository is public
 
