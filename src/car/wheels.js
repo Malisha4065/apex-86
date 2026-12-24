@@ -23,6 +23,18 @@ const SPOKES = {
   pairs({ main }) {
     return tint(main, Array.from({ length: 5 }, (_, i) => i).flatMap((i) => [-0.024, 0.024].map((z) => box(0.024, 0.158, 0.02, 0.078, 0.118, z).rotateX((i / 5) * Math.PI * 2))));
   },
+  // Five broad spokes that widen toward the rim.
+  star({ main }) {
+    const arm = new THREE.Shape([[-0.024, 0.03], [0.024, 0.03], [0.04, 0.198], [-0.04, 0.198]].map(([x, y]) => new THREE.Vector2(x, y)));
+    return tint(main, Array.from({ length: 5 }, (_, i) => new THREE.ExtrudeGeometry(arm, { depth: 0.02, bevelEnabled: false }).rotateY(Math.PI / 2).translate(0.07, 0, 0).rotateX((i / 5) * Math.PI * 2)));
+  },
+  // A solid face with five round holes, like an old telephone dial.
+  dial({ main, edge }) {
+    const face = new THREE.Shape().absarc(0, 0, 0.192, 0, Math.PI * 2);
+    face.holes = Array.from({ length: 5 }, (_, i) => new THREE.Path().absarc(Math.cos((i / 5) * Math.PI * 2) * 0.122, Math.sin((i / 5) * Math.PI * 2) * 0.122, 0.044, 0, Math.PI * 2, true));
+    const hoop = new THREE.TorusGeometry(0.058, 0.006, 5, 20).rotateY(Math.PI / 2).translate(0.088, 0, 0);
+    return [...tint(main, new THREE.ExtrudeGeometry(face, { depth: 0.018, bevelEnabled: false, curveSegments: 9 }).rotateY(Math.PI / 2).translate(0.068, 0, 0)), ...tint(edge, hoop)];
+  },
   // A fan that draws air over the brakes.
   fan({ main, edge }) {
     const blades = Array.from({ length: 18 }, (_, i) => box(0.034, 0.128, 0.007, 0.076, 0.126, 0, { ty: 0.75 }).rotateX((i / 18) * Math.PI * 2));
@@ -33,10 +45,10 @@ const SPOKES = {
 
 export function paintRim(ctx, w, { style, main, edge, nut }) {
   const c = w / 2;
-  ctx.fillStyle = '#14141c';
+  ctx.fillStyle = style === 'dial' ? main : '#14141c';
   ctx.fillRect(0, 0, w, w);
   ctx.strokeStyle = main;
-  const [count, leans, wide] = { mesh: [16, [-0.24, 0.24], 6.5], pairs: [5, [-0.13, 0.13], 13], fan: [18, [0.12], 11] }[style];
+  const [count, leans, wide] = { mesh: [16, [-0.24, 0.24], 6.5], pairs: [5, [-0.13, 0.13], 13], fan: [18, [0.12], 11], star: [5, [0], 38], dial: [0, [], 1] }[style];
   ctx.lineWidth = wide;
   for (let i = 0; i < count; i += 1) {
     for (const lean of leans) {
@@ -53,6 +65,12 @@ export function paintRim(ctx, w, { style, main, edge, nut }) {
   ctx.beginPath();
   ctx.arc(c, c, 113, 0, 7);
   ctx.stroke();
+  ctx.fillStyle = '#14141c';
+  for (let i = 0; i < 5 && style === 'dial'; i += 1) {
+    ctx.beginPath();
+    ctx.arc(c + Math.cos((i / 5) * Math.PI * 2) * 68, c + Math.sin((i / 5) * Math.PI * 2) * 68, 25, 0, 7);
+    ctx.fill();
+  }
   for (const [colour, r] of [[edge ?? main, 30], [nut, 14]]) {
     ctx.fillStyle = colour;
     ctx.beginPath();

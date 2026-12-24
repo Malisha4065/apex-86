@@ -13,13 +13,13 @@ const HOLD = { throttle: 0, brake: 0, steer: 0, handbrake: false };
 
 // Quickest first. Made-up drivers, each with a style and a car of their own.
 export const FIELD = [
-  { name: 'Rita Falcone', short: 'FAL', number: '1', car: 'brenner-s23', skill: 1.0, bold: 0.75, nerve: 0.9 },
+  { name: 'Rita Falcone', short: 'FAL', number: '1', car: 'veltrano-v8', skill: 1.0, bold: 0.75, nerve: 0.9 },
   { name: 'Sven Holt', short: 'HOL', number: '7', car: 'kessler-k3', skill: 0.985, bold: 0.45, nerve: 0.95 },
   { name: 'Dex Marlowe', short: 'MAR', number: '22', car: 'falkner-t9', skill: 0.97, bold: 1, nerve: 0.45 },
-  { name: 'Kenji Mori', short: 'MOR', number: '34', car: 'brenner-s23', skill: 0.955, bold: 0.6, nerve: 0.8 },
-  { name: 'Bea Thorne', short: 'THO', number: '11', car: 'falkner-t9', skill: 0.94, bold: 0.85, nerve: 0.65 },
-  { name: 'Lou Castell', short: 'CAS', number: '58', car: 'kessler-k3', skill: 0.928, bold: 0.3, nerve: 0.75 },
-  { name: 'Mika Ranta', short: 'RAN', number: '40', car: 'falkner-t9', skill: 0.915, bold: 0.9, nerve: 0.4 },
+  { name: 'Kenji Mori', short: 'MOR', number: '34', car: 'hayasei-rz6', skill: 0.955, bold: 0.6, nerve: 0.8 },
+  { name: 'Bea Thorne', short: 'THO', number: '11', car: 'brenner-s23', skill: 0.94, bold: 0.85, nerve: 0.65 },
+  { name: 'Lou Castell', short: 'CAS', number: '58', car: 'hayasei-rz6', skill: 0.928, bold: 0.3, nerve: 0.75 },
+  { name: 'Mika Ranta', short: 'RAN', number: '40', car: 'veltrano-v8', skill: 0.915, bold: 0.9, nerve: 0.4 },
   { name: 'Tomas Vidal', short: 'VID', number: '15', car: 'brenner-s23', skill: 0.9, bold: 0.5, nerve: 0.6 },
   { name: 'Gus Pellew', short: 'PEL', number: '63', car: 'kessler-k3', skill: 0.885, bold: 0.35, nerve: 0.5 },
 ];

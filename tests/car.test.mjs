@@ -124,7 +124,7 @@ for (const [id, make] of Object.entries(CARS)) test(`${id}: a beginner using onl
 // A flat, endless plain, so that only the car matters.
 const plain = { ...brands, surface: () => 'road', wallAt: () => 999, groundHeight: () => 0, locate: (x, z, out = {}) => Object.assign(out, { i: 0, t: 0, s: 0, tx: 0, tz: 1, offset: 0 }) };
 const at = (id, speed) => Object.assign(createCar(plain, 0, 0, CARS[id]), { speed, gear: 3 });
-const [K3, S23, T9] = ['kessler-k3', 'brenner-s23', 'falkner-t9'];
+const [K3, S23, T9, RZ6, V8] = ['kessler-k3', 'brenner-s23', 'falkner-t9', 'hayasei-rz6', 'veltrano-v8'];
 
 test('the S23 turns best but runs out of speed, and the T9 leaps out of corners', () => {
   const top = (id) => drive(at(id, 50), { throttle: 1 }, 30).speed * 3.6;
@@ -136,7 +136,7 @@ test('the S23 turns best but runs out of speed, and the T9 leaps out of corners'
 });
 
 test('lifting off in a corner swings the tail of the T9 only, and power catches it', () => {
-  for (const id of [K3, S23, T9]) {
+  for (const id of Object.keys(CARS)) {
     const car = drive(at(id, 35), { steer: 1, throttle: 0.7 }, 0.8);
     let most = 0;
     // However long you stay off the power, it never spins.
@@ -148,5 +148,25 @@ test('lifting off in a corner swings the tail of the T9 only, and power catches 
 });
 
 test('the K3 keeps the most grip on kerbs and grass', () => {
-  for (const id of [S23, T9]) assert.ok(CARS[id].handling.rough < CARS[K3].handling.rough, id);
+  for (const id of [S23, T9, RZ6, V8]) assert.ok(CARS[id].handling.rough < CARS[K3].handling.rough, id);
+});
+
+test('the RZ6 launches best of the others, and the V8 is fastest but slow to stop', () => {
+  const launch = (id) => drive(at(id, 0), { throttle: 1 }, 1.5).speed;
+  const top = (id) => drive(at(id, 50), { throttle: 1 }, 30).speed * 3.6;
+  const stop = (id) => { let time = 0; drive(at(id, 50), { brake: 1 }, 4, (c, t) => { if (c.speed > 1) time = t; }); return time; };
+  for (const id of [K3, S23, T9, V8]) assert.ok(launch(RZ6) > launch(id) + 0.5, `${launch(RZ6)} against ${id} ${launch(id)}`);
+  for (const id of [K3, S23, T9, RZ6]) {
+    assert.ok(top(V8) > top(id) + 8, `${top(V8)} against ${id} ${top(id)}`);
+    assert.ok(stop(V8) > stop(id) * 1.15, `${stop(V8)} against ${id} ${stop(id)}`);
+  }
+});
+
+test('the RZ6 and V8 are heavy in slow corners, and at home in fast ones', () => {
+  // How hard each car corners at full lock and a steady speed.
+  const corner = (id, speed) => { let side = 0; drive(at(id, speed), { steer: 1, throttle: 0.5 }, 0.5, (c) => { c.speed = speed; side = c.sideForce; }); return side; };
+  for (const id of [RZ6, V8]) {
+    for (const other of [K3, S23]) assert.ok(corner(id, 18) < corner(other, 18) * 0.97, `${id} ${corner(id, 18)}, ${other} ${corner(other, 18)}`);
+    assert.ok(corner(id, 50) > corner(K3, 50), `${id} ${corner(id, 50)}, K3 ${corner(K3, 50)}`);
+  }
 });

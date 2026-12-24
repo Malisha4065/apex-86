@@ -45,6 +45,7 @@ test('the howl is brighter than the warble, and the growl is deeper', () => {
   // Compares the size of the wave's slope with the wave itself, at the same revs.
   const bright = (name) => { const { layers } = ENGINES[name]; return layers.reduce((sum, rpm) => { const loop = loops[`${name} ${rpm}`]; const slope = loop.reduce((n, v, i) => n + (i ? (v - loop[i - 1]) ** 2 : 0), 0); return sum + Math.sqrt(slope / loop.reduce((n, v) => n + v * v, 0)); }, 0) / layers.length; };
   assert.ok(bright('howl') > bright('warble') * 1.15, `${bright('howl')} ${bright('warble')}`);
+  assert.ok(bright('straight') < bright('howl'), `${bright('straight')} ${bright('howl')}`);
   assert.ok(bright('growl') < bright('warble') * 0.8, `${bright('growl')} ${bright('warble')}`);
 });
 

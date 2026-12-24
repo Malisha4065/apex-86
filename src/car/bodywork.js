@@ -20,6 +20,11 @@ const SIDE = {
   fine: [[0.962, 0], [0.98, 0.06], [0.994, 0.18], [1, 0.32], [1, 0.46], [1, 0.58], [0.999, 0.68], [0.996, 0.77], [0.991, 0.85], [0.985, 0.93], [0.98, 1]],
   far: [[0.962, 0], [1, 0.3], [0.998, 0.7], [0.98, 1]],
 };
+// The same for cars with rounder sides.
+export const ROUND_SIDE = {
+  fine: [[0.955, 0], [0.978, 0.07], [0.992, 0.18], [1, 0.32], [1, 0.45], [0.997, 0.57], [0.99, 0.68], [0.981, 0.78], [0.971, 0.86], [0.961, 0.93], [0.95, 1]],
+  far: [[0.955, 0], [1, 0.3], [0.985, 0.7], [0.95, 1]],
+};
 const inside = [0, 1, -0.45];
 
 function shift(geometry, lean) {
@@ -163,8 +168,9 @@ export function createBody(spec) {
       return { at, out, wide, tall };
     }
     // Windows are drawn as shares of the face, [across, up]. On the sides of a
-    // car with a curved roofline they are [metres along the car, share up].
-    const slanted = (name) => cabin.curve && (name === 'left' || name === 'right');
+    // car with a curved roofline, or with `metres` set, they are [metres along
+    // the car, share up].
+    const slanted = (name) => (cabin.curve || cabin.metres) && (name === 'left' || name === 'right');
     const spots = (name, wide, tall) => (slanted(name)
       ? (x, y) => { const v = y / tall; const [from, to] = [lerp(0, r.back - b.back, v), lerp(b.front, r.front, v) - b.back]; return [(x - from) / (to - from), v]; }
       : (x, y) => [x / wide, y / tall]);

@@ -1,6 +1,6 @@
 // The Falkner T9: a made-up rear-engined turbo from the early 80s. Round lamps
 // on tall wings, a roof that runs down to the tail, and very wide hips.
-import { BLACK, RUBBER, createBody, lamp, noseline, own, plain, slab, turned } from './bodywork.js';
+import { BLACK, ROUND_SIDE, RUBBER, createBody, lamp, noseline, own, plain, slab, turned } from './bodywork.js';
 import { CARS } from './cars.js';
 import { WIDE, sheet } from './livery.js';
 import { ball, barrel, box, ringAt, smooth, tint, trim, tube, wrap } from './shapes.js';
@@ -101,11 +101,7 @@ export const falkner = createBody({
   ends: [0.2, 0.13, 0.05, 0.07],
   bulges: [0.05, 0.042],
   fade: [0.2, 0.1],
-  // Rounder sides than the boxy cars.
-  side: {
-    fine: [[0.955, 0], [0.978, 0.07], [0.992, 0.18], [1, 0.32], [1, 0.45], [0.997, 0.57], [0.99, 0.68], [0.981, 0.78], [0.971, 0.86], [0.961, 0.93], [0.95, 1]],
-    far: [[0.955, 0], [1, 0.3], [0.985, 0.7], [0.95, 1]],
-  },
+  side: ROUND_SIDE,
   hump: { at: [0.54, 0.42, 0.24], power: 4 }, // a flat bonnet, lower than the wings
   hole: { half: 0.6, front: 0.42, back: -1.42 },
   cabin: {

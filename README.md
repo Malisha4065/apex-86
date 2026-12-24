@@ -8,12 +8,16 @@ An arcade racing game for desktop browsers. Pick a real circuit, pick a classic
 - Cars inspired by the racers of the era
 - An 80s look and soundtrack
 
-So far there is one circuit, Brands Hatch, and three cars:
+So far there is one circuit, Brands Hatch, and five cars:
 
 - **Kessler K3:** a turbo touring car. Steady, and good for learning a circuit.
 - **Brenner S23:** a nimble saloon. Quick through corners, slower on straights.
 - **Falkner T9:** a rear-engined turbo. Leaps out of corners and loves to drift,
   but swings its tail if you lift off halfway round.
+- **Hayasei RZ6:** a turbo coupe. Best off the line and very stable, but heavy in
+  tight corners.
+- **Veltrano V8:** a wedge supercar. Fastest on the straights, but slow to stop
+  and clumsy in slow corners.
 
 Race nine opponents over three laps on easy, normal or hard, or drive alone in time
 trial. You start last. Choose **Car and circuit** on the title screen to change

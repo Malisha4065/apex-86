@@ -87,7 +87,8 @@ Labels are Feature, Improvement and Bug. Epic is only for the five above.
   Everything uses its ground height, so the car and the scenery always agree.
 - `src/car/`: `cars.js` lists the cars and how each one drives. `physics.js` is
   the handling, with its usual numbers at the top.
-  `kessler.js`, `brenner.js` and `falkner.js` hold the shape of each car.
+  `kessler.js`, `brenner.js`, `falkner.js`, `hayasei.js` and `veltrano.js` hold
+  the shape of each car.
   `bodywork.js` turns that into a body, cabin and interior, using `wheels.js`
   and the building blocks in `shapes.js`; `livery.js` paints it and `model.js`
   puts it together. Each car has a detailed version for nearby cars (under
@@ -108,7 +109,7 @@ Labels are Feature, Improvement and Bug. Epic is only for the five above.
 - To add a car: list it in `cars.js` with its handling, make its shape and add
   it to `BODIES` in `model.js`, give it an engine in `engines.js`, and give it to
   a few drivers in `FIELD` in `race.js`. Give each car a clear strength and
-  weakness, but keep lap times within a second of the others; the tests check.
+  weakness, but keep lap times within about a second of the others; the tests check.
   Search the web for its name first, in case it is a real maker or means
   something unpleasant. To add a circuit: list
   it in `circuits.js`, with its data in `<id>.json`.

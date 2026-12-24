@@ -5,14 +5,16 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp } from '../engine/maths.js';
 import { paint } from '../world/textures.js';
 import { CARS } from './cars.js';
+import { veltrano } from './veltrano.js';
 import { createAerial } from './bodywork.js';
 import { brenner } from './brenner.js';
 import { falkner } from './falkner.js';
+import { hayasei } from './hayasei.js';
 import { kessler } from './kessler.js';
 import { paintLivery } from './livery.js';
 
 // The shape of each car in cars.js.
-export const BODIES = { 'kessler-k3': kessler, 'brenner-s23': brenner, 'falkner-t9': falkner };
+export const BODIES = { 'kessler-k3': kessler, 'brenner-s23': brenner, 'falkner-t9': falkner, 'hayasei-rz6': hayasei, 'veltrano-v8': veltrano };
 const CLOSE = 34; // metres within which an opponent gets the full detail
 const CLOSEST = 3; // and how many can have it at once
 

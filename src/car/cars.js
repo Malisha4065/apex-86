@@ -30,4 +30,20 @@ export const CARS = {
     engine: 'growl',
     size: { axle: 1.16, half: 0.75, rear: 0.785, wheel: 0.315 },
   },
+  'hayasei-rz6': {
+    name: 'Hayasei RZ6',
+    kind: 'Turbo coupe',
+    about: 'Shoots off the line and stays calm at any speed, but feels its weight in tight corners.',
+    handling: { ...HANDLING, topSpeed: 68, push: 11.2, launch: 0.3, grip: 17.7, slowGrip: 0.87, tightest: 7.4, turnIn: 8.2, driftAngle: 0.25, rough: 0.97, gears: [16, 27, 40, 54, 70.5] },
+    engine: 'straight',
+    size: { axle: 1.3, half: 0.765, rear: 0.78, wheel: 0.325 },
+  },
+  'veltrano-v8': {
+    name: 'Veltrano V8',
+    kind: 'Wedge supercar',
+    about: 'The fastest car on the straights. Brake early, and be patient in slow corners.',
+    handling: { ...HANDLING, topSpeed: 72.5, push: 10.8, brakes: 14.6, grip: 18, slowGrip: 0.9, driftGrip: 15.8, tightest: 7.2, turnIn: 9.4, rough: 0.88, gears: [17, 30, 44, 59, 76.5] },
+    engine: 'thunder',
+    size: { axle: 1.24, half: 0.78, rear: 0.82, wheel: 0.315 },
+  },
 };

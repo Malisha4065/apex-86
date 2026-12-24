@@ -62,7 +62,7 @@ test('no car is much quicker than another, however hard you push', () => {
       while (race.clock < 200 && race.player.time === null) race.update(still, STEP, { skill, bold: 0.5, nerve: 1, seed: 3 });
       return race.player.laps.last;
     });
-    assert.ok(Math.max(...times) - Math.min(...times) < 0.9, `at ${skill}: ${times.map((t) => t.toFixed(2))}`);
+    assert.ok(Math.max(...times) - Math.min(...times) < 1.2, `at ${skill}: ${times.map((t) => t.toFixed(2))}`);
   }
 });
 

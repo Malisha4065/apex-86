@@ -27,4 +27,17 @@ export const ENGINES = {
     pipes: [[68, 1.2, 2.1], [150, 1.7, 1.9], [330, 2, 1.1], [720, 2.2, 0.5], [1400, 1.6, 0.22]],
     turbo: { whistle: 0.032, blow: 0.85, pitch: 0.72 },
   },
+  // Six cylinders in a row, evenly spaced: smooth, and it sings as it climbs.
+  straight: {
+    revs: [900, 8000], layers: [1800, 3700, 6700],
+    timing: [0, 0.003, -0.002, 0.003, -0.003, 0.002], force: [1, 0.97, 1.02, 0.98, 1.03, 0.97], fade: 0.0034, hiss: 0.26, drive: 0.4,
+    pipes: [[110, 1.2, 1.2], [270, 2, 1.4], [600, 3.2, 1.3], [1200, 3.4, 0.9], [2200, 2, 0.4]],
+    turbo: { whistle: 0.027, blow: 0.42, pitch: 1.3 },
+  },
+  // Eight cylinders with short, open pipes: loud and hard-edged.
+  thunder: {
+    revs: [1100, 8000], layers: [2000, 3900, 6700],
+    timing: [0, 0.05, -0.04, 0.03, -0.05, 0.04, -0.02, 0.05], force: [1.15, 0.8, 1.1, 0.72, 1, 1.12, 0.76, 0.94], fade: 0.0024, hiss: 0.6, drive: 0.95,
+    pipes: [[85, 1.1, 1.7], [210, 1.6, 1.6], [560, 2, 1.4], [1300, 2.4, 1.3], [2700, 1.8, 0.8], [4300, 1.3, 0.3]],
+  },
 };
