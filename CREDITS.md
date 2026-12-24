@@ -27,6 +27,9 @@ measured from the start line. They come from:
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - **Spielberg:** Terrain Tiles. © offene Daten Österreichs, Digitales
   Geländemodell (DGM) Österreich, CC BY 3.0 AT.
+- **Suzuka:** [GSI Tiles](https://maps.gsi.go.jp/development/ichiran.html)
+  (DEM5A, DEM10B), Geospatial Information Authority of Japan,
+  [PDL 1.0](https://www.digital.go.jp/resources/open_data/public_data_license_v1.0).
 
 The Terrain Tiles also hold: Europe terrain data produced using Copernicus data
 and information funded by the European Union, EU-DEM layers; SRTM data courtesy

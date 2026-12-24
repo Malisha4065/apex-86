@@ -52,23 +52,65 @@ function createVerge(track, ground, { land }) {
   const grass = [new THREE.Color(land.grass), new THREE.Color(land.dark)];
   const gravel = new THREE.Color(land.gravel);
   const deep = new THREE.Color(land.dark);
+  const slab = new THREE.Color('#b9b2bb');
   const group = new THREE.Group();
   for (const side of [1, -1]) {
     const width = side > 0 ? track.left : track.right;
     const { wall, trap, edge } = side > 0 ? track.leftSide : track.rightSide;
     const geometry = ribbon(track, (i) => {
       const mown = grass[Math.floor((i * track.step) / 9) % 2];
-      const bed = trap[i] ? gravel : mown;
+      const bed = track.deck[i] ? slab : trap[i] ? gravel : mown;
+      const rough = track.deck[i] ? slab : deep;
+      const near = track.deck[i] ? slab : mown;
       const w = width[i];
       const inner = Math.min(w + 4.4, wall[i] - 0.4);
       const mid = (inner + wall[i]) / 2;
-      const spots = [[w, 0, mown], [w + 1.5, 0, mown], [inner, 0, mown], [inner + 0.15, 0, bed], [mid + 0.1, 0, bed], [wall[i], 0, bed], [wall[i] + 0.1, 0, deep], [edge[i] + 0.2, 0, deep], [edge[i] + 0.3, -2.5, deep]];
+      const spots = [[w, 0, near], [w + 1.5, 0, near], [inner, 0, near], [inner + 0.15, 0, bed], [mid + 0.1, 0, bed], [wall[i], 0, bed], [wall[i] + 0.1, 0, rough], [edge[i] + 0.2, 0, rough], [edge[i] + 0.3, track.deck[i] ? -1.4 : -2.5, rough]];
       const row = spots.map(([o, lift, c]) => [o * side, lift, (o * side) / 6, c]);
       return side > 0 ? row.reverse() : row;
     }, { vTile: 6 });
     const mesh = new THREE.Mesh(geometry, ground);
     mesh.receiveShadow = true;
     group.add(mesh);
+  }
+  return group;
+}
+
+// The sides, underside and ends of the bridge where the circuit crosses itself.
+function createBridge(track) {
+  const group = new THREE.Group();
+  if (!track.deck.includes(1)) return group;
+  const concrete = new THREE.MeshLambertMaterial({ color: '#a59fae', side: THREE.DoubleSide });
+  const [l, r] = [(i) => track.leftSide.edge[i] + 0.35, (i) => -track.rightSide.edge[i] - 0.35];
+  const under = ribbon(track, (i) => (track.deck[i] ? [[l(i), 0.12, 0], [l(i), -1.5, 0], [r(i), -1.5, 1], [r(i), 0.12, 1]] : null), { closed: false });
+  const mesh = new THREE.Mesh(under, concrete);
+  mesh.castShadow = true;
+  group.add(mesh);
+  const ends = [track.deck.findIndex((on, i) => on && !track.deck[track.at(i - 1)]), track.deck.findIndex((on, i) => on && !track.deck[track.at(i + 1)])];
+  for (const i of ends) {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(l(i) - r(i), 12, 1.2), concrete);
+    const middle = (l(i) + r(i)) / 2;
+    wall.position.set(track.x[i] + track.tz[i] * middle, track.y[i] - 7.4, track.z[i] - track.tx[i] * middle);
+    wall.rotation.y = track.headingAt(i);
+    group.add(wall);
+  }
+  // A sponsor's name on both sides, for the drivers below.
+  const [from, to] = ends;
+  const middle = Math.round((from + to) / 2);
+  for (const side of [1, -1]) {
+    const p = [];
+    const uv = [];
+    for (const [i, u] of [[middle - 5, 0], [middle + 5, 1]]) {
+      const o = (side > 0 ? l(i) : r(i)) + side * 0.04;
+      const at = [track.x[i] + track.tz[i] * o, track.z[i] - track.tx[i] * o];
+      for (const [drop, v] of [[-1.55, 1], [0.95, 2]]) { p.push(at[0], track.y[i] + drop, at[1]); uv.push(side > 0 ? 1 - u : u, 1 - (3 - v) / 8); }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geometry.setIndex([0, 2, 1, 1, 2, 3]);
+    geometry.computeVertexNormals();
+    group.add(new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ map: boardsTexture(), side: THREE.DoubleSide })));
   }
   return group;
 }
@@ -133,7 +175,7 @@ function createBoards(track) {
   for (const side of [1, -1]) {
     const { wall } = side > 0 ? track.leftSide : track.rightSide;
     for (let i = 10; i < track.count - 12; i += 1) {
-      const straight = Math.abs(track.curve[i]) < 0.012;
+      const straight = Math.abs(track.curve[i]) < 0.012 && !track.deck[i];
       if (!straight || random() > 0.075) continue;
       const run = 1 + Math.floor(random() * 3);
       const kind = order % BOARDS.length;
@@ -328,13 +370,14 @@ function createMarkers(track) {
 export function createCircuit(track, ground, look) {
   const group = new THREE.Group();
   const start = createStart(track);
-  group.add(createVerge(track, ground, look), createRoad(track), createKerbs(track, look), createBarriers(track), createBoards(track), start, createMarkers(track));
+  group.add(createVerge(track, ground, look), createBridge(track), createRoad(track), createKerbs(track, look), createBarriers(track), createBoards(track), start, createMarkers(track));
   group.userData.setLights = start.userData.setLights;
   group.traverse((o) => { o.matrixAutoUpdate = false; o.updateMatrix(); });
   return group;
 }
 export const isOpenGround = (track, x, z, margin = 4) => {
   const spot = track.locate(x, z);
+  if (track.deckAbove(x, z) < Infinity) return false;
   if (!spot) return true;
   const side = spot.offset > 0 ? track.leftSide : track.rightSide;
   return Math.abs(spot.offset) > clamp(side.wall[spot.i] + margin, 0, 60);

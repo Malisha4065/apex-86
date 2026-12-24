@@ -11,6 +11,7 @@ const CELL = 40;
 const REACH = 36; // how far from the centre line the track still shapes the ground
 const VERGE = 3; // flat strip beside the road
 const BLEND = 19; // the ground is fully natural this far from the road edge
+const NEAR = 120; // where roads cross, only road within this many metres along the lap counts
 
 function spline(p0, p1, p2, p3, t) {
   return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t);
@@ -101,8 +102,21 @@ export function createTrack(data) {
     cells.get(key).push(i);
   }
 
+  // The part of the lap that runs over a bridge, if this circuit has one.
+  const deck = new Uint8Array(count);
+  const crossing = new Uint8Array(count); // both roads, where they cross
+  if (data.bridge) {
+    const { from, to, under } = data.bridge;
+    for (let i = Math.round(from / step); i * step <= to; i += 1) deck[at(i)] = crossing[at(i)] = 1;
+    for (let i = Math.round((under - 45) / step); i * step <= under + 45; i += 1) crossing[at(i)] = 1;
+  }
+  const within = Math.round(NEAR / step);
+  const apart = (i, j) => { const d = Math.abs(i - j); return Math.min(d, count - d); };
+
   // Nearest place on the centre line, or null when it's more than 40 m away.
-  function locate(px, pz, out = {}) {
+  // Where one road crosses another, `near` (a sample close by on the lap) says
+  // which of the two is meant. Without it, it's the lower one.
+  function locate(px, pz, out = {}, near = -1) {
     const cx = Math.floor(px / CELL);
     const cz = Math.floor(pz / CELL);
     let best = -1;
@@ -112,6 +126,7 @@ export function createTrack(data) {
         const list = cells.get(keyOf(gx, gz));
         if (!list) continue;
         for (const i of list) {
+          if (near < 0 ? deck[i] : (deck[i] || crossing[near]) && apart(i, near) > within) continue;
           const d = (x[i] - px) ** 2 + (z[i] - pz) ** 2;
           if (d < nearest) { nearest = d; best = i; }
         }
@@ -133,6 +148,15 @@ export function createTrack(data) {
     out.offset = (px - lerp(x[i], x[j], t)) * out.tz - (pz - lerp(z[i], z[j], t)) * out.tx;
     return out;
   }
+  // How high the bridge is over a point, or Infinity where there isn't one.
+  function deckAbove(px, pz) {
+    let height = Infinity;
+    for (let i = 0; i < count; i += 1) {
+      if (!deck[i] || (x[i] - px) ** 2 + (z[i] - pz) ** 2 > 225) continue;
+      height = Math.min(height, y[i]);
+    }
+    return height;
+  }
   const mix = (list, spot) => lerp(list[spot.i], list[at(spot.i + 1)], spot.t);
   const halfWidth = (spot) => mix(spot.offset > 0 ? left : right, spot);
 
@@ -146,12 +170,12 @@ export function createTrack(data) {
     return lerp(lerp(h(c, r), h(c + 1, r), gx - c), lerp(h(c, r + 1), h(c + 1, r + 1), gx - c), gz - r);
   }
   const spare = {};
-  function groundHeight(px, pz, known) {
-    const spot = known === undefined ? locate(px, pz, spare) : known;
+  function groundHeight(px, pz, known, near) {
+    const spot = known === undefined ? locate(px, pz, spare, near) : known;
     if (!spot || Math.abs(spot.offset) > REACH) return naturalHeight(px, pz);
     const past = Math.abs(spot.offset) - halfWidth(spot);
     const road = mix(y, spot) + mix(bank, spot) * clamp(spot.offset, -12, 12);
-    if (past <= VERGE) return road;
+    if (past <= VERGE || deck[spot.i]) return road;
     return lerp(road, naturalHeight(px, pz), smoothstep(VERGE, BLEND, past));
   }
 
@@ -160,7 +184,9 @@ export function createTrack(data) {
   function freeRoom(side) {
     const spot = {};
     return Float32Array.from({ length: count }, (_, i) => {
-      let out = Math.max(4, (side > 0 ? left : right)[i] + 4.4);
+      const least = (side > 0 ? left : right)[i] + (deck[i] ? 3.7 : 4.4);
+      if (deck[i]) return least; // the bridge is only just wider than the road
+      let out = Math.max(4, least);
       while (out < 34) {
         const px = x[i] + tz[i] * side * (out + 1);
         const pz = z[i] - tx[i] * side * (out + 1);
@@ -195,7 +221,7 @@ export function createTrack(data) {
 
   return {
     name: data.name, data, length, count, step, at, x, y, z, tx, tz, left, right, curve, bank, line,
-    leftSide, rightSide, locate, surface, groundHeight, naturalHeight, halfWidth, mix,
+    leftSide, rightSide, deck, locate, surface, groundHeight, naturalHeight, deckAbove, halfWidth, mix,
     wallAt: (spot) => mix((spot.offset > 0 ? leftSide : rightSide).wall, spot),
     headingAt: (i) => Math.atan2(tx[at(i)], tz[at(i)]),
     cornerAt: (s) => data.corners.find((c) => s > c.from - 60 && s < c.to) ?? null,

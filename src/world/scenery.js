@@ -41,6 +41,7 @@ function createLand(track, woods, cleared, ground, { land }) {
         const edge = (spot.offset > 0 ? track.leftSide : track.rightSide).edge[spot.i];
         if (Math.abs(spot.offset) < edge) h -= 2;
       }
+      h = Math.min(h, track.deckAbove(x, z) - 1.8);
       positions.push(x, h, z);
       uvs.push(x / 6, z / 6);
       const patch = 0.5 + 0.5 * Math.sin(x * 0.013 + Math.sin(z * 0.017) * 2) * Math.cos(z * 0.011);
@@ -293,6 +294,6 @@ export function createScenery(track, ground, look) {
   group.add(createLand(track, woods, cleared, ground, look), trees, landmarks, createBuildings(track, look));
   if (track.data.skyline && look.ridges) group.add(createSkyline(track.data.skyline, look));
   group.userData.trees = trees.userData.count;
-  group.userData.update = trees.userData.update;
+  group.userData.update = (eye, time) => { trees.userData.update(eye); landmarks.userData.update(time); };
   return group;
 }

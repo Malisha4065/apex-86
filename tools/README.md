@@ -22,7 +22,8 @@ node tools/build-track.mjs monza <folder>
 What it can't work out by itself is in `recipes/<id>.json`: where the circuit is
 on the map, which map lines belong to it, its corners, grandstands and start line,
 and how much land to include. Places on the lap are in metres from the first
-point of the centre line.
+point of the centre line. `level` lists stretches where the height map shows a
+tunnel under the road, and `bridge` is where a circuit crosses itself.
 
 The folder holds what you downloaded:
 

@@ -53,7 +53,7 @@ export function placeCar(car, s, offset = 0) {
     gear: 1, revs: 0.2, shifting: 0, climb: 0, airborne: false, surface: 'road',
     hit: 0, hitSide: 0, landed: 0, tow: 0, bump: 0, bumpSide: 0,
   });
-  track.locate(car.x, car.z, car.spot);
+  track.locate(car.x, car.z, car.spot, i);
   car.y = track.groundHeight(car.x, car.z, car.spot);
   return car;
 }
@@ -121,7 +121,7 @@ export function stepCar(car, input, dt) {
   push *= wheels;
   const drag = v * v * 0.0004 + v * ground.drag * wheels;
   const nose = Math.sin(car.travel);
-  const slopeAhead = (track.groundHeight(car.x + nose * 2, car.z + Math.cos(car.travel) * 2) - car.y) / 2;
+  const slopeAhead = (track.groundHeight(car.x + nose * 2, car.z + Math.cos(car.travel) * 2, undefined, car.spot.i) - car.y) / 2;
   const before = car.speed;
   car.speed += (push - Math.sign(car.speed) * drag - (wheels && v > 0.5 ? clamp(slopeAhead, -0.3, 0.3) * 6 : 0)) * dt;
   // Braking stops the car first; it only backs up once the pedal is still down.
@@ -159,7 +159,7 @@ export function stepCar(car, input, dt) {
 
   car.x += Math.sin(car.travel) * car.speed * dt;
   car.z += Math.cos(car.travel) * car.speed * dt;
-  track.locate(car.x, car.z, car.spot);
+  track.locate(car.x, car.z, car.spot, car.spot.i);
   hitBarrier(car);
   car.surface = track.surface(car.spot);
 
@@ -215,13 +215,13 @@ function hitBarrier(car) {
     car.hit = into;
     car.hitSide = side;
   }
-  track.locate(car.x, car.z, spot);
+  track.locate(car.x, car.z, spot, spot.i);
 }
 
 // Finds a car's place again after something else has moved it.
 export function settleCar(car) {
   const { track } = car;
-  track.locate(car.x, car.z, car.spot);
+  track.locate(car.x, car.z, car.spot, car.spot.i);
   hitBarrier(car);
   if (!car.airborne) car.y = track.groundHeight(car.x, car.z, car.spot);
 }

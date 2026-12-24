@@ -35,7 +35,7 @@ export function createCarVisual(model) {
     const { root, chassis, wheels } = model;
     const sin = Math.sin(car.heading);
     const cos = Math.cos(car.heading);
-    const height = (ahead, left) => track.groundHeight(car.x + sin * ahead + cos * left, car.z + cos * ahead - sin * left);
+    const height = (ahead, left) => track.groundHeight(car.x + sin * ahead + cos * left, car.z + cos * ahead - sin * left, undefined, car.spot.i);
     const slope = Math.atan2(height(axle, 0) - height(-axle, 0), axle * 2);
     const tilt = Math.atan2(height(0, half) - height(0, -half), half * 2);
     const follow = first ? 1 : ease(car.airborne ? 2.5 : 22, dt);

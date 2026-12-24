@@ -33,4 +33,12 @@ export const CIRCUITS = {
     about: 'Short and steep, under snowy peaks. Three big climbs and braking zones made for passing.',
     load: () => import('./spielberg.json').then((file) => file.default),
   },
+  suzuka: {
+    name: 'Suzuka',
+    country: 'Japan',
+    length: 5803,
+    laps: 2,
+    about: 'A flowing figure of eight that crosses over its own bridge, at sunset under the big wheel.',
+    load: () => import('./suzuka.json').then((file) => file.default),
+  },
 };

@@ -129,7 +129,8 @@ function createSkids() {
   let next = 0;
   return {
     mesh,
-    draw(which, x, z, strength) {
+    // `near` is the car's place on the lap, for circuits that cross over themselves.
+    draw(which, x, z, strength, near) {
       const old = last[which];
       if (strength <= 0.02) { last[which] = null; return; }
       if (!old) { last[which] = { x, z, strength, edge: null }; return; }
@@ -140,7 +141,7 @@ function createSkids() {
       if (d > 4) { last[which] = null; return; }
       const nx = (dz / d) * 0.1;
       const nz = (-dx / d) * 0.1;
-      const corner = (px, pz) => [px, track.groundHeight(px, pz) + 0.012, pz];
+      const corner = (px, pz) => [px, track.groundHeight(px, pz, undefined, near) + 0.012, pz];
       const edge = [corner(x + nx, z + nz), corner(x - nx, z - nz)];
       const from = old.edge ?? [corner(old.x + nx, old.z + nz), corner(old.x - nx, old.z - nz)];
       position.set([...from[0], ...from[1], ...edge[0], ...edge[1]], next * 12);
@@ -226,7 +227,7 @@ export function createEffects(scene, camera) {
       else puffs.spawn(w.x, y, w.z, vx * 0.4 + j(), 1 + Math.random() * 1.4, vz * 0.4 + j(), 0.9 + Math.random(), 0.6 + Math.random() * 0.6, 0.42, car.surface === 'gravel' ? '#e0c493' : '#a99a63');
     }
     owing.set(car, owed);
-    if (share === 1) [1, -1].forEach((side, n) => { const w = wheel(-axle, side * half); skids.draw(n, w.x, w.z, marks); });
+    if (share === 1) [1, -1].forEach((side, n) => { const w = wheel(-axle, side * half); skids.draw(n, w.x, w.z, marks, car.spot.i); });
 
     if (car.hit > 2) {
       const w = wheel(0.6, 0);

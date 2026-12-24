@@ -85,6 +85,8 @@ Labels are Feature, Improvement and Bug. Epic is only for the five above.
 - `src/tracks/`: `circuits.js` lists the circuits, next to their track data.
   `track.js` answers where a point is on the track and how high the ground is.
   Everything uses its ground height, so the car and the scenery always agree.
+  Suzuka crosses over itself: when you ask about a point near a car, pass
+  `car.spot.i` too, so you get the road the car is on.
 - `src/car/`: `cars.js` lists the cars and how each one drives. `physics.js` is
   the handling, with its usual numbers at the top.
   `kessler.js`, `brenner.js`, `falkner.js`, `hayasei.js` and `veltrano.js` hold
@@ -105,7 +107,7 @@ Labels are Feature, Improvement and Bug. Epic is only for the five above.
   Files in `files/` must be CC0 or similar, and listed in `CREDITS.md`.
 - `src/world/`: road, scenery, sky, and textures painted in code. `looks.js` is
   each circuit's time of day, colours, trees and landmarks, `skyline.js` the
-  hills on the horizon, `landmarks.js` the arches and old bridge.
+  hills on the horizon, `landmarks.js` the arches, old bridge and big wheel.
 - `src/game/`: camera, controls, laps and the on-screen display. `chooser.js` is
   the car and circuit screen, `store.js` is what the game remembers.
 - To add a car: list it in `cars.js` with its handling, make its shape and add

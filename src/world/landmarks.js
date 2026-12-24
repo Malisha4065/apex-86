@@ -1,5 +1,5 @@
-// The big things you remember a circuit by: arches over the road and old
-// bridges.
+// The big things you remember a circuit by: arches over the road, old bridges
+// and the wheel at the funfair.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BOARDS, paint } from './textures.js';
@@ -83,9 +83,56 @@ function createOverpass(track, [s, turn]) {
   });
 }
 
+// The big wheel, lit up and slowly turning.
+function createWheel(track, [x, z, radius]) {
+  const group = new THREE.Group();
+  const floor = track.groundHeight(x, z);
+  const steel = new THREE.MeshLambertMaterial({ color: '#f1e6f5' });
+  const wheel = new THREE.Group();
+  const ring = (r, thick, colour) => new THREE.Mesh(new THREE.TorusGeometry(r, thick, 6, 60), new THREE.MeshBasicMaterial({ color: colour, fog: false }));
+  for (const side of [-1.6, 1.6]) {
+    const outer = ring(radius, 0.32, '#ff5fa8');
+    const inner = ring(radius * 0.62, 0.2, '#5ff0ea');
+    outer.position.z = inner.position.z = side;
+    wheel.add(outer, inner);
+  }
+  const spokes = [];
+  const cabins = [];
+  for (let k = 0; k < 20; k += 1) {
+    const a = (k / 20) * Math.PI * 2;
+    for (const side of [-1.6, 1.6]) spokes.push(new THREE.BoxGeometry(0.16, radius, 0.16).translate(0, radius / 2, side).rotateZ(a));
+    cabins.push({ a, colour: ['#ffcf3a', '#ff3d8b', '#18c7c0', '#fff4de'][k % 4] });
+  }
+  wheel.add(new THREE.Mesh(mergeGeometries(spokes), steel));
+  const cabin = new THREE.InstancedMesh(new THREE.BoxGeometry(2.3, 2.3, 2.3), new THREE.MeshLambertMaterial({ emissive: '#8a5a70' }), cabins.length);
+  cabins.forEach((c, k) => cabin.setColorAt(k, new THREE.Color(c.colour)));
+  cabin.frustumCulled = false;
+  const legs = [];
+  for (const side of [-3.4, 3.4]) for (const lean of [-0.32, 0.32]) legs.push(new THREE.BoxGeometry(0.9, (radius + 4) * 1.06, 0.9).translate(0, -(radius + 4) * 0.53, 0).rotateZ(lean).translate(0, 0, side));
+  const frame = new THREE.Mesh(mergeGeometries(legs), steel);
+  const hub = new THREE.Group();
+  hub.position.set(x, floor + radius + 4, z);
+  hub.add(wheel, cabin, frame);
+  group.add(hub);
+  // Faces the middle of the circuit.
+  hub.rotation.y = Math.atan2(track.x[0] - x, track.z[0] - z);
+  const place = new THREE.Matrix4();
+  group.userData.turn = (time) => {
+    wheel.rotation.z = time * 0.07;
+    // The cabins hang level as the wheel goes round.
+    cabins.forEach(({ a }, k) => cabin.setMatrixAt(k, place.makeTranslation(Math.sin(-a - time * 0.07) * radius, Math.cos(-a - time * 0.07) * radius - 1.4, 0)));
+    cabin.instanceMatrix.needsUpdate = true;
+  };
+  group.userData.turn(0);
+  return group;
+}
+
 export function createLandmarks(track, look) {
   const group = new THREE.Group();
   for (const arch of look.arches) group.add(createArch(track, arch));
   for (const bridge of look.overpasses) group.add(createOverpass(track, bridge));
+  const wheel = look.wheel ? createWheel(track, look.wheel) : null;
+  if (wheel) group.add(wheel);
+  group.userData.update = (time) => wheel?.userData.turn(time);
   return group;
 }

@@ -89,6 +89,28 @@ const tile = existsSync(grid) ? openGrid(grid) : openHeights(folder, 15);
 const base = tile(...toMap(line[0].x, line[0].y));
 const height = (x, y) => tile(...toMap(x, y)) - base;
 const raw = line.map((p) => height(p.x, p.y));
+const { bridge } = recipe;
+if (bridge) {
+  // The upper road runs straight across from one end of the bridge to the other,
+  // high enough to clear the lower one, which may dip a little to fit under it.
+  const upper = onLap(bridge.over);
+  const lower = onLap(bridge.under);
+  const near = (s, reach) => line.flatMap((p, i) => (apart(p.s, s) <= reach ? [i] : []));
+  const ground = Math.min(...near(lower, 15).map((i) => raw[i]));
+  const deck = near(upper, bridge.length / 2 + 5);
+  const [first, last] = [deck[0], deck.at(-1)].map((i) => raw[i]);
+  const want = Math.max((first + last) / 2, ground + bridge.clearance + 1.2);
+  const hump = (s, at, reach) => { const d = apart(s, at) / reach; return d < 1 ? 0.5 + 0.5 * Math.cos(Math.PI * d) : 0; };
+  deck.forEach((i, k) => { raw[i] = first + ((last - first) * k) / (deck.length - 1); });
+  const lift = want - (first + last) / 2;
+  line.forEach((p, i) => { raw[i] += lift * hump(p.s, upper, 130); });
+  console.log(`bridge: lower road at ${ground.toFixed(1)} m, upper at ${want.toFixed(1)} m (raised ${lift.toFixed(1)} m)`);
+}
+// Where the height map shows a tunnel or path under the road, go straight over.
+for (const [from, to] of recipe.level ?? []) {
+  const [a, b] = [from, to].map((s) => line.findIndex((p) => p.s >= onLap(s)));
+  for (let i = a; i <= b; i += 1) raw[i] = raw[a] + ((raw[b] - raw[a]) * (i - a)) / (b - a);
+}
 // Smooth over about 25 m each way: the road is smoother than the height map.
 const smooth = raw.map((_, i) => {
   let sum = 0;
@@ -202,6 +224,7 @@ const out = {
   points, corners, terrain, woods, buildings, trees,
 };
 if (clearings.length) out.clearings = clearings;
+if (bridge) out.bridge = { from: onLap(bridge.over - bridge.length / 2), to: onLap(bridge.over + bridge.length / 2), under: onLap(bridge.under) };
 if (has('wide_')) out.skyline = skyline();
 writeFileSync(output ?? new URL(`../src/tracks/${id}.json`, import.meta.url), `${JSON.stringify(out)}\n`);
 console.log(`${out.length} m, ${Math.min(...smooth).toFixed(1)} to ${Math.max(...smooth).toFixed(1)} m high`);

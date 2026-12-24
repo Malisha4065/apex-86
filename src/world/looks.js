@@ -22,6 +22,7 @@ const evening = {
   stands: [], // extra grandstands, as [metres round the lap, side, length]
   arches: [], // giant tyres over the road, as [metres round the lap, sponsor]
   overpasses: [], // old bridges over the road, as [metres round the lap, angle]
+  wheel: null, // a big wheel, as [x, z, radius]
 };
 
 const looks = {
@@ -77,6 +78,23 @@ const looks = {
     ridges: ['#4a7d5c', '#5d8a92', '#86a9cb'],
     arches: [[190, 'TURBOZADE'], [900, 'KORVEX'], [1800, 'GRIDLOCK']],
     snow: true,
+  },
+  // Sunset by the sea, with the big wheel lit up.
+  suzuka: {
+    sky: { top: '#2a1f6e', mid: '#e0457e', low: '#ffa04a', sun: '#ffd08a', cloud: 0.8, cloudColour: '#ff8f8a' },
+    sun: { from: [-0.86, 0.27, 0.2], colour: '#ffb27a', power: 3.4 },
+    shade: { sky: '#a58ad8', ground: '#6b6248', power: 2.35 },
+    haze: { colour: '#f08a78', from: 240, to: 1500 },
+    exposure: 1.08,
+    land: { grass: '#6d9c42', dark: '#588739', meadow: '#94a64e', wood: '#4a6236', gravel: '#d6b48c' },
+    leaf: ['#4c8240', '#68933e', '#3f7644', '#7f9b48', '#ff9fc0'],
+    trees: { pine: 0.3, birch: 0.35, turning: 0.16, size: 1.05, gap: 7 },
+    kerb: ['#d8342c', '#f6f1e6'],
+    roof: '#4a5aa0',
+    stand: '#d6336c',
+    ridges: ['#6a4a86', '#9a5a92', '#cf7590'],
+    arches: [[150, 'KORVEX'], [1300, 'NEONOL'], [4250, 'PIXELTONE']],
+    wheel: [21, -113, 32],
   },
 };
 export const LOOKS = Object.fromEntries(Object.entries(looks).map(([id, look]) => [id, { ...evening, ...look }]));

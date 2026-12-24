@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CIRCUITS } from '../src/tracks/circuits.js';
-import { tracks } from './helpers.mjs';
+import { createCar, stepCar } from '../src/car/physics.js';
+import { resolveContact } from '../src/race/contact.js';
+import { brands, STEP, tracks } from './helpers.mjs';
 
 // How far apart the highest and lowest points of each lap should be, in metres.
-const HILLS = { 'brands-hatch': [30, 40], monza: [8, 18], spa: [95, 110], spielberg: [58, 68] };
+const HILLS = { 'brands-hatch': [30, 40], monza: [8, 18], spa: [95, 110], spielberg: [58, 68], suzuka: [36, 45] };
 
 test('every circuit has its real length and hills', () => {
   for (const [id, track] of Object.entries(tracks)) {
@@ -64,5 +66,40 @@ test('the ground has no steps the car could trip on', () => {
       }
     }
     assert.ok(worst < 0.7, `${id}: ${worst.toFixed(2)} m step`);
+  }
+});
+
+test('Suzuka tells its bridge from the road below', () => {
+  const track = tracks.suzuka;
+  const { from, to, under } = track.data.bridge;
+  const upper = track.at(Math.round((from + to) / 2 / track.step));
+  const lower = track.at(Math.round(under / track.step));
+  assert.ok(track.y[upper] - track.y[lower] > 5.5, `${track.y[upper] - track.y[lower]} m apart`);
+  // The very same point, seen from each road, and from nowhere in particular.
+  const [x, z] = [track.x[upper], track.z[upper]];
+  assert.ok(Math.abs(track.locate(x, z, {}, upper).i - upper) < 3);
+  assert.ok(Math.abs(track.locate(x, z, {}, lower).i - lower) < 6);
+  assert.ok(Math.abs(track.locate(x, z).i - lower) < 6);
+  assert.ok(track.groundHeight(x, z, undefined, upper) - track.groundHeight(x, z, undefined, lower) > 5.5);
+  assert.ok(track.deckAbove(x, z) < Infinity && brands.deckAbove(brands.x[0], brands.z[0]) === Infinity);
+  // A car on the bridge never bumps one passing below.
+  const [over, below] = [createCar(track, (from + to) / 2), createCar(track, under)];
+  assert.ok(Math.hypot(over.x - below.x, over.z - below.z) < 2);
+  const before = [over.x, over.z, below.x, below.z];
+  resolveContact([over, below]);
+  assert.deepEqual([over.x, over.z, below.x, below.z], before);
+  // The same two do touch once they are on the same road.
+  below.y = over.y;
+  resolveContact([over, below]);
+  assert.notDeepEqual([over.x, over.z, below.x, below.z], before);
+  // Drive across, and drive under.
+  for (const middle of [(from + to) / 2, under]) {
+    const car = createCar(track, middle - 70);
+    car.speed = 40;
+    for (let t = 0; t < 3.5; t += STEP) {
+      stepCar(car, { steer: 0, throttle: 0.4, brake: 0, handbrake: false }, STEP);
+      assert.ok(Math.abs(car.y - track.y[car.spot.i]) < 1.5, `fell to ${car.y} at ${car.spot.s}`);
+      assert.ok(Math.abs(car.spot.s - middle) < 120, `jumped to ${car.spot.s}`);
+    }
   }
 });
