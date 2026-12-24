@@ -36,7 +36,7 @@ export function createChase(camera) {
     let x = car.x - sin * back;
     let z = car.z - cos * back;
     // Stay on the track side of the barriers.
-    const at = car.track.locate(x, z, spot, car.spot.i);
+    const at = !v.fixed && car.track.locate(x, z, spot, car.spot.i);
     if (at) {
       const over = Math.abs(at.offset) - (car.track.wallAt(at) - 0.9);
       if (over > 0) {
@@ -44,13 +44,16 @@ export function createChase(camera) {
         z += at.tx * Math.sign(at.offset) * over;
       }
     }
+    // With a barrier close behind there is no room back there, so rise over the
+    // car and look down at it instead of ending up inside it.
+    const cramped = v.fixed ? 0 : clamp(1 - Math.hypot(x - car.x, z - car.z) / back, 0, 1);
     const floor = car.track.groundHeight(x, z, undefined, car.spot.i);
-    const level = Math.max(car.y + v.up, floor + 0.9);
+    const level = Math.max(car.y + v.up + cramped * 4.6, floor + 0.9);
     height = height === null || v.fixed ? level : height + (level - height) * ease(11, dt);
     const buzz = shake * 0.32 + pace ** 3 * 0.012 + (car.surface === 'grass' || car.surface === 'gravel' ? pace * 0.07 : 0);
     const j = () => (Math.random() - 0.5) * buzz;
     camera.position.set(x + j(), height + j(), z + j());
-    const reach = v.fixed ? 12 : 7;
+    const reach = v.fixed ? 12 : lerp(7, 0.2, cramped);
     const ahead = car.track.groundHeight(car.x + sin * reach, car.z + cos * reach, undefined, car.spot.i);
     target.set(car.x + sin * reach, lerp(car.y, ahead, 0.55) + v.look, car.z + cos * reach);
     camera.lookAt(target);

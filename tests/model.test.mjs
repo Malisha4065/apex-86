@@ -2,6 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CARS } from '../src/car/cars.js';
 import { BODIES } from '../src/car/model.js';
+import { createHull } from '../src/car/hull.js';
+import { outside } from './helpers.mjs';
+
+for (const [id, { createParts }] of Object.entries(BODIES)) test(`${id}: the outline used in collisions covers the body`, () => {
+  const hull = createHull(CARS[id].size.hull);
+  assert.ok(outside(hull, 0, 0) < -0.8 && outside(hull, 2, 0) > 1, 'measured the right way round');
+  let widest = -1;
+  for (const [name, g] of Object.entries(createParts(true))) {
+    if (!g || ['tyre', 'rim', 'disc', 'caliper'].includes(name)) continue; // these are placed at each wheel
+    const p = g.getAttribute('position');
+    // Mirrors and spoilers are higher up, and may poke out over a barrier.
+    for (let i = 0; i < p.count; i += 1) if (p.getY(i) < 0.72) widest = Math.max(widest, outside(hull, p.getX(i), p.getZ(i)));
+  }
+  assert.ok(widest < 0.05, `sticks out ${(widest * 100).toFixed(0)} cm`);
+  assert.ok(widest > -0.06, `${(-widest * 100).toFixed(0)} cm too big`);
+});
 
 test('every car has a body of its own', () => {
   for (const id of Object.keys(CARS)) assert.ok(BODIES[id], id);

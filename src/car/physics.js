@@ -3,6 +3,7 @@
 // steering asks for a small angle when gripping and a big one when drifting,
 // and the car always settles at that angle instead of spinning.
 import { approach, clamp, ease, lerp, smoothstep, wrapAngle } from '../engine/maths.js';
+import { createHull, placeHull } from './hull.js';
 
 // The usual numbers. Each car in cars.js changes the ones that make it different.
 export const HANDLING = {
@@ -35,7 +36,7 @@ const bite = (v) => { const t = clamp(v, -1, 1); return 1.5 * t - 0.5 * t * t * 
 
 // `make` is one of the CARS in cars.js.
 export function createCar(track, s = 0, offset = 0, make = {}) {
-  const car = { track, spot: {}, setup: make.handling ?? HANDLING, size: make.size };
+  const car = { track, spot: {}, setup: make.handling ?? HANDLING, size: make.size, hull: createHull(make.size?.hull) };
   placeCar(car, s, offset);
   return car;
 }
@@ -51,7 +52,7 @@ export function placeCar(car, s, offset = 0) {
     heading, travel: heading, speed: 0, slide: 0, sideForce: 0, pushForce: 0, yaw: 0,
     drift: 0, drifting: false, driftSide: 0, driftIdle: 0, swing: 0,
     gear: 1, revs: 0.2, shifting: 0, climb: 0, airborne: false, surface: 'road',
-    hit: 0, hitSide: 0, landed: 0, tow: 0, bump: 0, bumpSide: 0,
+    hit: 0, hitSide: 0, landed: 0, tow: 0, bump: 0, bumpSide: 0, rub: 0,
   });
   track.locate(car.x, car.z, car.spot, i);
   car.y = track.groundHeight(car.x, car.z, car.spot);
@@ -95,6 +96,7 @@ export function stepCar(car, input, dt) {
   car.hit = 0;
   car.landed = 0;
   car.bump = 0;
+  car.rub = Math.max(0, car.rub - dt);
   updateDrift(car, input, dt);
   updateGears(car, input, dt);
 
@@ -187,35 +189,56 @@ export function stepCar(car, input, dt) {
   return car;
 }
 
-function hitBarrier(car) {
+// Finds the corner of the car that is deepest in a barrier, and moves the car
+// back out. Returns which way the barrier faces there, or null if none touch.
+const corners = [];
+const probe = {};
+const deepest = { over: 0, x: 0, z: 0, tx: 0, tz: 0, side: 1 };
+function pushOut(car) {
   const { track, spot } = car;
-  const over = Math.abs(spot.offset) - (track.wallAt(spot) - 1);
-  if (over <= 0) return;
+  const middle = Math.abs(spot.offset);
+  if (middle < track.faceAt(spot) - 4.5) return null; // nowhere near one
+  placeHull(car, corners);
   const side = Math.sign(spot.offset);
-  const out = { x: spot.tz * side, z: -spot.tx * side };
-  car.x -= out.x * over;
-  car.z -= out.z * over;
+  deepest.over = 0;
+  for (let k = 0; k < corners.length; k += 2) {
+    const out = ((corners[k] - car.x) * spot.tz - (corners[k + 1] - car.z) * spot.tx) * side;
+    if (out < 0 || !track.locate(corners[k], corners[k + 1], probe, spot.i) || Math.sign(probe.offset) !== side) continue;
+    const over = Math.abs(probe.offset) - track.faceAt(probe);
+    if (over > deepest.over) Object.assign(deepest, { over, x: probe.tz * side, z: -probe.tx * side, tx: probe.tx, tz: probe.tz, side });
+  }
+  if (!deepest.over) return null;
+  car.x -= deepest.x * deepest.over;
+  car.z -= deepest.z * deepest.over;
+  track.locate(car.x, car.z, spot, spot.i);
+  return deepest;
+}
+
+function hitBarrier(car) {
+  const touch = pushOut(car);
+  if (!touch) return;
   let vx = Math.sin(car.travel) * car.speed;
   let vz = Math.cos(car.travel) * car.speed;
-  const into = vx * out.x + vz * out.z;
+  const into = vx * touch.x + vz * touch.z;
   if (into > 0) {
     // Glance off: lose the speed into the barrier, keep most of the rest.
-    vx -= out.x * into * 1.2;
-    vz -= out.z * into * 1.2;
+    vx -= touch.x * into * 1.2;
+    vz -= touch.z * into * 1.2;
     const speed = Math.hypot(vx, vz) * (1 - clamp(into / 45, 0, 0.45));
     if (car.speed >= 0) {
       car.speed = speed;
       if (speed > 0.5) car.travel = Math.atan2(vx, vz);
       // Turn the nose back along the barrier, so the car is never pinned.
-      const along = Math.atan2(spot.tx, spot.tz);
+      const along = Math.atan2(touch.tx, touch.tz);
       const facing = Math.cos(wrapAngle(car.heading - along)) >= 0 ? along : along + Math.PI;
       car.heading = wrapAngle(car.heading + wrapAngle(facing - car.heading) * clamp(into / 14, 0.04, 0.7));
     } else car.speed = -speed;
     car.drifting = false;
     car.hit = into;
-    car.hitSide = side;
+    car.hitSide = touch.side;
   }
-  track.locate(car.x, car.z, spot, spot.i);
+  // Turning moves the corners, and a curved barrier can touch two of them.
+  for (let n = 0; n < 6 && pushOut(car); n += 1);
 }
 
 // Finds a car's place again after something else has moved it.

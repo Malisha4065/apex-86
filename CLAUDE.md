@@ -88,7 +88,8 @@ Labels are Feature, Improvement and Bug. Epic is only for the five above.
   Suzuka crosses over itself: when you ask about a point near a car, pass
   `car.spot.i` too, so you get the road the car is on.
 - `src/car/`: `cars.js` lists the cars and how each one drives. `physics.js` is
-  the handling, with its usual numbers at the top.
+  the handling, with its usual numbers at the top. `hull.js` is each car's
+  outline seen from above, which is what barriers and other cars touch.
   `kessler.js`, `brenner.js`, `falkner.js`, `hayasei.js` and `veltrano.js` hold
   the shape of each car.
   `bodywork.js` turns that into a body, cabin and interior, using `wheels.js`
@@ -110,7 +111,7 @@ Labels are Feature, Improvement and Bug. Epic is only for the five above.
   hills on the horizon, `landmarks.js` the arches, old bridge and big wheel.
 - `src/game/`: camera, controls, laps and the on-screen display. `chooser.js` is
   the car and circuit screen, `store.js` is what the game remembers.
-- To add a car: list it in `cars.js` with its handling, make its shape and add
+- To add a car: list it in `cars.js` with its handling and outline, make its shape and add
   it to `BODIES` in `model.js`, give it an engine in `engines.js`, and give it to
   a few drivers in `FIELD` in `race.js`. Give each car a clear strength and
   weakness, but keep lap times within about a second of the others; the tests check.
@@ -123,7 +124,7 @@ Labels are Feature, Improvement and Bug. Epic is only for the five above.
 Opponents drive the same cars as the player can, and only differ in how hard they
 push. Don't give them extra speed or grip.
 
-Keep `track.js`, `circuits.js`, `cars.js`, `physics.js`, `autopilot.js`,
+Keep `track.js`, `circuits.js`, `cars.js`, `hull.js`, `physics.js`, `autopilot.js`,
 `laps.js`, `store.js`, `engines.js`, `synth.js`, `mix.js`, `jukebox.js` and all of
 `src/race/` free of graphics, so the tests can run them.
 

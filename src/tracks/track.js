@@ -10,6 +10,7 @@ const SPACING = 2;
 const CELL = 40;
 const REACH = 36; // how far from the centre line the track still shapes the ground
 const VERGE = 3; // flat strip beside the road
+export const TYRES = 0.55; // how far the tyre stacks stick out from the wall
 const BLEND = 19; // the ground is fully natural this far from the road edge
 const NEAR = 120; // where roads cross, only road within this many metres along the lap counts
 
@@ -203,7 +204,12 @@ export function createTrack(data) {
     const extra = blur(widest(outside, 45, 8), 14);
     const wanted = Float32Array.from(width, (w, i) => Math.min(w + 7.5 + extra[i] * 15, room[i] - 1.5));
     const wall = blur(widest(wanted, 5, 5, Math.min), 5);
-    return { wall, trap: extra.map((e) => (e > 0.45 ? 1 : 0)), edge: wall.map((w, i) => Math.min(w + 7, Math.max(room[i], w + 0.5))) };
+    // The stacks of tyres in front of the wall stick out towards the road. The
+    // wall you can hit tapers out to them, so cars slide on without a jolt.
+    const trap = extra.map((e) => (e > 0.45 ? 1 : 0));
+    const stacks = blur(widest(trap, 4, 4), 3);
+    const face = wall.map((w, i) => w - 0.04 - stacks[i] * TYRES);
+    return { wall, trap, face, edge: wall.map((w, i) => Math.min(w + 7, Math.max(room[i], w + 0.5))) };
   }
   // The racing line, kept a car's width inside the road.
   const line = blur(ideal.map((o, i) => clamp(o, -(right[i] - 1.25), left[i] - 1.25)), 4);
@@ -222,6 +228,7 @@ export function createTrack(data) {
   return {
     name: data.name, data, length, count, step, at, x, y, z, tx, tz, left, right, curve, bank, line,
     leftSide, rightSide, deck, locate, surface, groundHeight, naturalHeight, deckAbove, halfWidth, mix,
+    faceAt: (spot) => mix((spot.offset > 0 ? leftSide : rightSide).face, spot),
     wallAt: (spot) => mix((spot.offset > 0 ? leftSide : rightSide).wall, spot),
     headingAt: (i) => Math.atan2(tx[at(i)], tz[at(i)]),
     cornerAt: (s) => data.corners.find((c) => s > c.from - 60 && s < c.to) ?? null,

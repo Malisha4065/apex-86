@@ -2,6 +2,7 @@
 // advertising boards, the start line and the marker boards.
 import * as THREE from 'three';
 import { clamp, createRandom } from '../engine/maths.js';
+import { TYRES } from '../tracks/track.js';
 import { PALETTE } from './palette.js';
 import { BOARDS, armcoTexture, boardsTexture, kerbTexture, paint, roadTexture, tyreTexture } from './textures.js';
 
@@ -161,7 +162,7 @@ function createBarriers(track) {
     };
     group.add(new THREE.Mesh(upright(ribbon(track, (i) => [[wall[i] * side, 0.95, 1], [(wall[i] + 0.02) * side, 0, 0]]), 4), steel));
     group.add(new THREE.Mesh(upright(ribbon(track, (i) => (trap[i]
-      ? [[(wall[i] + 0.1) * side, 1.05, 1], [(wall[i] - 0.5) * side, 1.02, 0.96], [(wall[i] - 0.55) * side, -0.05, 0]] : null)), 2.6), tyres));
+      ? [[(wall[i] + 0.1) * side, 1.05, 1], [(wall[i] - TYRES + 0.05) * side, 1.02, 0.96], [(wall[i] - TYRES) * side, -0.05, 0]] : null)), 2.6), tyres));
   }
   return group;
 }
