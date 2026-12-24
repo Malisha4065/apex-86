@@ -132,7 +132,7 @@ export function treeShapes() {
 // by then that the change to the plain ones can't be seen.
 const DETAIL = 300;
 
-function createTrees(track, woods, cleared, look) {
+export function createTrees(track, woods, cleared, look) {
   const mix = look.trees;
   const random = createRandom(86);
   const spots = [];
@@ -168,7 +168,7 @@ function createTrees(track, woods, cleared, look) {
   const shapes = treeShapes();
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const group = new THREE.Group();
-  const chunks = [];
+  const blocks = [];
   const cells = new Map();
   for (const spot of spots) {
     const key = `${spot.kind} ${Math.floor(spot.x / 100)} ${Math.floor(spot.z / 100)}`;
@@ -191,20 +191,54 @@ function createTrees(track, woods, cleared, look) {
       mesh.setColorAt(i, colour.set(tones[pick]).offsetHSL(0, 0, (random() - 0.5) * 0.05));
     });
     mesh.computeBoundingSphere();
-    const plain = new THREE.InstancedMesh(shapes.far[list[0].kind], material, 0);
-    plain.count = list.length;
-    plain.instanceMatrix = mesh.instanceMatrix;
-    plain.instanceColor = mesh.instanceColor;
-    plain.boundingSphere = mesh.boundingSphere;
-    group.add(mesh, plain);
-    chunks.push({ mesh, plain, centre: mesh.boundingSphere.center, radius: mesh.boundingSphere.radius });
+    blocks.push({ kind: list[0].kind, count: list.length, places: mesh.instanceMatrix.array, colours: mesh.instanceColor.array, sphere: mesh.boundingSphere, shown: null });
   }
+  // One batch for each kind of tree, near and far. Every frame they are filled
+  // with the blocks that are in the picture, so all the trees take six drawing
+  // orders instead of one for each block, which would keep the processor busy.
+  const batches = { near: {}, far: {} };
+  for (const range of ['near', 'far']) for (const kind of Object.keys(shapes[range])) {
+    const most = blocks.reduce((sum, b) => sum + (b.kind === kind ? b.count : 0), 0);
+    if (!most) continue;
+    const batch = new THREE.InstancedMesh(shapes[range][kind], material, most);
+    batch.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(most * 3), 3);
+    for (const list of [batch.instanceMatrix, batch.instanceColor]) list.setUsage(THREE.DynamicDrawUsage);
+    batch.count = 0;
+    batch.frustumCulled = false; // it only holds what is in the picture
+    batches[range][kind] = batch;
+    group.add(batch);
+  }
+  const picture = new THREE.Frustum();
+  const lens = new THREE.Matrix4();
   group.userData.count = spots.length;
-  group.userData.update = (eye) => {
-    for (const { mesh, plain, centre, radius } of chunks) {
-      const away = Math.hypot(centre.x - eye.x, centre.z - eye.z) - radius;
-      mesh.visible = away < DETAIL;
-      plain.visible = away >= DETAIL && away < look.haze.to; // further off, the haze hides them
+  group.userData.blocks = blocks;
+  group.userData.update = (camera) => {
+    camera.updateMatrixWorld();
+    picture.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    let changed = false;
+    for (const block of blocks) {
+      const { center, radius } = block.sphere;
+      const away = Math.hypot(center.x - camera.position.x, center.z - camera.position.z) - radius;
+      // Further off than the haze reaches, nobody sees them.
+      const shown = away >= look.haze.to || !picture.intersectsSphere(block.sphere) ? null : away < DETAIL ? 'near' : 'far';
+      if (shown !== block.shown) { block.shown = shown; changed = true; }
+    }
+    if (!changed) return;
+    for (const batch of group.children) batch.count = 0;
+    for (const { kind, count, places, colours, shown } of blocks) {
+      if (!shown) continue;
+      const batch = batches[shown][kind];
+      batch.instanceMatrix.array.set(places, batch.count * 16);
+      batch.instanceColor.array.set(colours, batch.count * 3);
+      batch.count += count;
+    }
+    for (const batch of group.children) {
+      batch.visible = batch.count > 0;
+      for (const list of [batch.instanceMatrix, batch.instanceColor]) {
+        list.clearUpdateRanges();
+        list.addUpdateRange(0, batch.count * list.itemSize);
+        list.needsUpdate = true;
+      }
     }
   };
   return group;
@@ -316,6 +350,6 @@ export function createScenery(track, ground, look) {
   group.add(createLand(track, woods, cleared, ground, look), trees, landmarks, createBuildings(track, look));
   if (track.data.skyline && look.ridges) group.add(createSkyline(track.data.skyline, look));
   group.userData.trees = trees.userData.count;
-  group.userData.update = (eye, time) => { trees.userData.update(eye); landmarks.userData.update(time); };
+  group.userData.update = (camera, time) => { trees.userData.update(camera); landmarks.userData.update(time); };
   return group;
 }

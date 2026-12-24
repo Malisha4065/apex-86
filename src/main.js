@@ -315,7 +315,7 @@ function start(choice, data) {
     circuit.userData.setLights(race.lights);
     sun.target.position.set(car.x, car.y, car.z);
     sun.position.copy(sun.target.position).addScaledVector(sunDirection, 30);
-    scenery.userData.update(camera.position, clock);
+    scenery.userData.update(camera, clock);
     effects.resize(renderer.domElement.height, camera.fov);
     if (screen === 'drive' || screen === 'pause') { hud.update(car, laps, clock, race); hud.lights(race.lights); hud.rescue(race.player.canReturn && race.state === 'racing', input.state.device); }
     if (screen === 'results' && (refresh -= dt) <= 0) { refresh = 0.5; hud.results(race); }
