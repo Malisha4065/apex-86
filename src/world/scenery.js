@@ -92,23 +92,45 @@ function lump(radius, x, y, z, squash, random, detail = 1) {
   geometry.computeVertexNormals();
   return geometry;
 }
-function treeShapes() {
+// Stretches a plain crown to fill the same space as the detailed one. `turn`
+// lines it up with a crown that is longer one way, and `slim` makes it narrower.
+function fit(plain, detailed, { turn = 0, slim = 1 } = {}) {
+  const crown = detailed.clone().rotateY(turn);
+  crown.computeBoundingBox();
+  plain.computeBoundingBox();
+  const size = crown.boundingBox.getSize(new THREE.Vector3());
+  const middle = crown.boundingBox.getCenter(new THREE.Vector3());
+  const from = plain.boundingBox.getSize(new THREE.Vector3());
+  const centre = plain.boundingBox.getCenter(new THREE.Vector3());
+  plain.translate(-centre.x, -centre.y, -centre.z).scale((size.x / from.x) * slim, size.y / from.y, (size.z / from.z) * slim);
+  return plain.translate(middle.x, middle.y, middle.z).rotateY(-turn);
+}
+export function treeShapes() {
   const random = createRandom(3);
   const trunk = (h) => tint(new THREE.CylinderGeometry(0.16, 0.26, h, 5, 1, true).translate(0, h / 2, 0), '#6d4b3a', 0.8);
-  const oak = mergeGeometries([
-    trunk(3), tint(lump(2.5, 0, 5, 0, 0.9, random), '#ffffff', 0.5), tint(lump(1.8, 1.4, 4, 0.7, 0.85, random), '#f0f0f0', 0.5), tint(lump(1.6, -1.2, 4.2, -0.8, 0.9, random), '#f6f6f6', 0.5),
+  const oakCrown = mergeGeometries([
+    tint(lump(2.5, 0, 5, 0, 0.9, random), '#ffffff', 0.5), tint(lump(1.8, 1.4, 4, 0.7, 0.85, random), '#f0f0f0', 0.5), tint(lump(1.6, -1.2, 4.2, -0.8, 0.9, random), '#f6f6f6', 0.5),
   ]);
-  const birch = mergeGeometries([trunk(3.4), tint(lump(1.7, 0, 5.6, 0, 1.55, random), '#ffffff', 0.55)]);
+  const oak = mergeGeometries([trunk(3), oakCrown]);
+  const birchCrown = tint(lump(1.7, 0, 5.6, 0, 1.55, random), '#ffffff', 0.55);
+  const birch = mergeGeometries([trunk(3.4), birchCrown]);
   const cone = (r, h, y) => tint(new THREE.ConeGeometry(r, h, 7, 1, true).translate(0, y, 0), '#ffffff', 0.5);
-  const pine = mergeGeometries([trunk(2), cone(2.1, 3.6, 3), cone(1.6, 3.2, 5), cone(1, 2.8, 7)]);
-  // Plainer versions for the distance: a tenth of the triangles.
+  const pineCrown = mergeGeometries([cone(2.1, 3.6, 3), cone(1.6, 3.2, 5), cone(1, 2.8, 7)]);
+  const pine = mergeGeometries([trunk(2), pineCrown]);
+  // Plainer versions for the distance. They have the same size, trunk and
+  // colours, so nobody sees a tree change from one to the other.
+  const stem = (h) => tint(new THREE.CylinderGeometry(0.18, 0.24, h, 3, 1, true).translate(0, h / 2, 0), '#6d4b3a', 0.8);
   const far = {
-    oak: tint(lump(3, 0, 4.4, 0, 0.95, random, 0), '#ffffff', 0.45),
-    birch: tint(lump(1.8, 0, 5.4, 0, 1.6, random, 0), '#ffffff', 0.5),
-    pine: tint(new THREE.ConeGeometry(2, 7.4, 5, 1, true).translate(0, 4.7, 0), '#ffffff', 0.45),
+    oak: mergeGeometries([stem(3), tint(fit(lump(3, 0, 4.4, 0, 0.95, random, 0), oakCrown, { turn: 0.55, slim: 0.96 }), '#ffffff', 0.5)]),
+    birch: mergeGeometries([stem(3.4), tint(fit(lump(1.8, 0, 5.4, 0, 1.6, random, 0), birchCrown), '#ffffff', 0.55)]),
+    pine: mergeGeometries([stem(2), tint(fit(new THREE.ConeGeometry(2, 7.4, 5, 1, true), pineCrown, { slim: 0.93 }), '#ffffff', 0.5)]),
   };
   return { near: { oak, birch, pine }, far };
 }
+
+// Metres from the camera within which trees are drawn in full. They are so small
+// by then that the change to the plain ones can't be seen.
+const DETAIL = 300;
 
 function createTrees(track, woods, cleared, look) {
   const mix = look.trees;
@@ -181,8 +203,8 @@ function createTrees(track, woods, cleared, look) {
   group.userData.update = (eye) => {
     for (const { mesh, plain, centre, radius } of chunks) {
       const away = Math.hypot(centre.x - eye.x, centre.z - eye.z) - radius;
-      mesh.visible = away < 45;
-      plain.visible = away >= 45 && away < look.haze.to; // further off, the haze hides them
+      mesh.visible = away < DETAIL;
+      plain.visible = away >= DETAIL && away < look.haze.to; // further off, the haze hides them
     }
   };
   return group;
