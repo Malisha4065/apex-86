@@ -94,7 +94,8 @@ Labels are Feature, Improvement and Bug. Epic is only for the five above.
   `driver.js` how an opponent thinks, `pace.js` how fast each corner can be
   taken, `contact.js` cars touching, `liveries.js` the paint.
 - `src/audio/`: `synth.js` makes the engine, tyre and crash sounds in code,
-  `mix.js` decides how loud each one is, `sound.js` plays them and the music.
+  `mix.js` decides how loud each one is, `sound.js` plays them and the music,
+  `jukebox.js` keeps the music going when a track fails to load.
   Files in `files/` must be CC0 or similar, and listed in `CREDITS.md`.
 - `src/world/`: road, scenery, sky, and textures painted in code.
 - `src/game/`: camera, controls, laps and the on-screen display.
@@ -104,7 +105,7 @@ Opponents drive the same car as the player and only differ in how hard they
 push. Don't give them extra speed or grip.
 
 Keep `track.js`, `physics.js`, `autopilot.js`, `laps.js`, `synth.js`,
-`mix.js` and all of `src/race/` free of graphics, so the tests can run them.
+`mix.js`, `jukebox.js` and all of `src/race/` free of graphics, so the tests can run them.
 
 ## This repository is public
 

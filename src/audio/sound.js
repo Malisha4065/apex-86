@@ -1,5 +1,6 @@
 // Everything you hear. Two volumes, music and effects, feed one limiter.
 import { clamp, ease } from '../engine/maths.js';
+import { createJukebox } from './jukebox.js';
 import { LAYERS, layerMix, rpmOf, tyreMix } from './mix.js';
 import { RATE, blowOff, clampRate, crash, engineLoop, kerbLoop, looseLoop, squealLoop, windLoop } from './synth.js';
 import clickUrl from './files/click.ogg';
@@ -36,7 +37,7 @@ export function createSound(volumes) {
   let voices = [];
   let muted = false;
   const music = {};
-  let playing = null;
+  let jukebox = null;
   let song = 0;
   let lamps = 0;
   let screenNow = 'loading';
@@ -127,9 +128,10 @@ export function createSound(volumes) {
       player.loop = name === 'menu';
       const fader = gainNode(0, out.music);
       ctx.createMediaElementSource(player).connect(fader);
-      player.onended = () => { if (playing === name) { song += 1; playing = null; pickSong(); } };
+      player.onended = () => { if (jukebox.playing === name) { song += 1; jukebox.finished(); pickSong(); } };
       music[name] = { player, fader, trim };
     }
+    jukebox = createJukebox(Object.fromEntries(Object.entries(music).map(([name, { player }]) => [name, player])), (name) => glide(music[name].fader.gain, 0, 0.25));
   }
 
   function pickSong() {
@@ -137,14 +139,7 @@ export function createSound(volumes) {
     const racing = screenNow === 'drive' || screenNow === 'pause';
     const name = racing ? RACE_LIST[song % RACE_LIST.length] : 'menu';
     const loud = screenNow === 'pause' ? MUSIC.pause : racing ? MUSIC.race : MUSIC.menu;
-    if (playing !== name) {
-      const old = music[playing];
-      if (old) { glide(old.fader.gain, 0, 0.25); setTimeout(() => { if (music[playing] !== old) old.player.pause(); }, 1200); }
-      playing = name;
-      if (name !== 'menu') music[name].player.currentTime = 0;
-      // Switching tracks cancels one that is still loading: only the current one counts.
-      music[name].player.play().catch(() => { if (playing === name) playing = null; });
-    }
+    jukebox.play(name, { fromTop: racing });
     glide(music[name].fader.gain, loud * music[name].trim, 0.4);
   }
 
@@ -153,7 +148,7 @@ export function createSound(volumes) {
     if (typeof AudioContext === 'undefined' || document.hidden) return;
     if (!ctx) build();
     if (ctx.state !== 'running') ctx.resume().then(pickSong).catch(() => { /* still not allowed: the next press tries again */ });
-    else if (!playing) pickSong();
+    else if (!jukebox.playing) pickSong();
   }
 
   function tone(hz, length, volume, shape = 'square', delay = 0) {
@@ -269,9 +264,9 @@ export function createSound(volumes) {
     mute() { muted = !muted; if (ctx) glide(out.master.gain, muted ? 0 : 1, 0.03); return muted; },
     sleep(hidden) {
       if (!ctx) return;
-      if (hidden) { ctx.suspend(); music[playing]?.player.pause(); } else ctx.resume().then(() => music[playing]?.player.play()).catch(() => { /* the next press wakes it */ });
+      if (hidden) { ctx.suspend(); jukebox.sleep(true); } else ctx.resume().then(() => jukebox.sleep(false)).catch(() => { /* the next press wakes it */ });
     },
-    get state() { return { context: ctx?.state ?? 'none', playing, heard: Boolean(playing && !music[playing].player.paused), song, muted, voices: voices.filter((v) => v.entry).length }; },
+    get state() { return { context: ctx?.state ?? 'none', playing: jukebox?.playing ?? null, heard: jukebox?.heard ?? false, song, muted, voices: voices.filter((v) => v.entry).length }; },
     get graph() { return { ctx, out, mine, music }; },
   };
 }

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createJukebox } from '../src/audio/jukebox.js';
 import { LAYERS, layerMix, rpmOf, tyreMix } from '../src/audio/mix.js';
 import { blowOff, crash, engineLoop, kerbLoop, looseLoop, squealLoop, windLoop } from '../src/audio/synth.js';
 
@@ -45,4 +46,88 @@ test('tyres squeal in a slide on tarmac, and nowhere else', () => {
   const off = tyreMix({ ...car, slide: 0.45, surface: 'gravel' }, pedals);
   assert.equal(off.squeal, 0);
   assert.equal(off.gravel, 1);
+});
+
+// Stands in for an audio element. Like a real one, it can't play again after a
+// failure until it is told to load.
+function fakePlayer(failures = 0) {
+  return {
+    paused: true, error: null, readyState: 0, currentTime: 0, loads: 0, plays: 0, left: failures, blocked: false,
+    load() { this.loads += 1; this.error = null; },
+    pause() { this.paused = true; },
+    async play() {
+      this.plays += 1;
+      if (this.blocked) throw Object.assign(new Error(), { name: 'NotAllowedError' });
+      this.paused = false;
+      if (!this.error && this.left > 0) { this.left -= 1; this.error = { code: 4 }; this.onerror?.(); }
+      if (this.error) throw Object.assign(new Error(), { name: 'NotSupportedError' });
+      this.readyState = 4;
+    },
+  };
+}
+function fakeJukebox(players) {
+  const timers = [];
+  const box = createJukebox(players, () => {}, (run, wait) => timers.push({ run, wait }));
+  const settle = () => new Promise((done) => { setImmediate(done); });
+  // Runs the next timer and says how long it would have waited.
+  const next = async () => { const { run, wait } = timers.shift(); run(); await settle(); return wait; };
+  return { box, timers, settle, next };
+}
+
+test('music that fails to load is loaded again, with longer waits', async () => {
+  const menu = fakePlayer(3);
+  const { box, timers, settle, next } = fakeJukebox({ menu });
+  box.play('menu');
+  await settle();
+  assert.equal(box.heard, false);
+  assert.equal(timers.length, 1, 'one retry at a time');
+  assert.deepEqual([await next(), await next(), await next()], [1000, 2000, 4000]);
+  assert.equal(box.heard, true);
+  assert.equal(menu.loads, 3);
+  assert.equal(timers.length, 0);
+});
+
+test('music recovers when it fails partway through', async () => {
+  const menu = fakePlayer();
+  const { box, settle, next } = fakeJukebox({ menu });
+  box.play('menu');
+  await settle();
+  menu.error = { code: 2 };
+  menu.onerror();
+  assert.equal(box.heard, false);
+  await next();
+  assert.equal(box.heard, true);
+});
+
+test('a retry leaves a new track alone, and waits while the page is hidden', async () => {
+  const [menu, race] = [fakePlayer(1), fakePlayer()];
+  const { box, timers, settle, next } = fakeJukebox({ menu, race });
+  box.play('menu');
+  await settle();
+  box.play('race');
+  await settle();
+  while (timers.length) await next();
+  assert.equal(box.playing, 'race');
+  assert.equal(box.heard, true);
+  assert.equal(menu.paused, true);
+
+  race.error = { code: 2 };
+  race.onerror();
+  box.sleep(true);
+  const plays = race.plays;
+  while (timers.length) await next();
+  assert.equal(race.plays, plays);
+  box.sleep(false);
+  await settle();
+  assert.equal(box.heard, true);
+});
+
+test('music the browser blocks waits for the next key press', async () => {
+  const menu = fakePlayer();
+  menu.blocked = true;
+  const { box, timers, settle } = fakeJukebox({ menu });
+  box.play('menu');
+  await settle();
+  assert.equal(box.playing, null);
+  assert.equal(timers.length, 0);
 });
