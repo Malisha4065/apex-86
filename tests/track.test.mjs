@@ -4,7 +4,7 @@ import { CIRCUITS } from '../src/tracks/circuits.js';
 import { tracks } from './helpers.mjs';
 
 // How far apart the highest and lowest points of each lap should be, in metres.
-const HILLS = { 'brands-hatch': [30, 40], monza: [8, 18] };
+const HILLS = { 'brands-hatch': [30, 40], monza: [8, 18], spa: [95, 110] };
 
 test('every circuit has its real length and hills', () => {
   for (const [id, track] of Object.entries(tracks)) {

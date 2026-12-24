@@ -17,4 +17,12 @@ export const CIRCUITS = {
     about: 'Flat out through a royal park. Long straights, tight chicanes and very late braking.',
     load: () => import('./monza.json').then((file) => file.default),
   },
+  spa: {
+    name: 'Spa',
+    country: 'Belgium',
+    length: 7000,
+    laps: 2,
+    about: 'Seven kilometres of misty forest, with the famous climb through Eau Rouge and Raidillon.',
+    load: () => import('./spa.json').then((file) => file.default),
+  },
 };

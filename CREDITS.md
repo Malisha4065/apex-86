@@ -22,6 +22,9 @@ measured from the start line. They come from:
   Agency copyright and/or database right 2015. All rights reserved.
 - **Monza:** DTM 5x5 (ed. 2015), Regione Lombardia,
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **Spa:** Source: Service public de Wallonie (SPW), Relief de la Wallonie,
+  [Modèle Numérique de Terrain (MNT) 2021-2022](https://geodata.wallonie.be/id/a004e570-99d6-4fe5-b83d-49b774409278),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 The Terrain Tiles also hold: Europe terrain data produced using Copernicus data
 and information funded by the European Union, EU-DEM layers; SRTM data courtesy

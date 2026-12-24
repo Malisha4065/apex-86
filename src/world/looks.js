@@ -45,5 +45,21 @@ const looks = {
     arches: [[330, 'GRIDLOCK'], [1620, 'KORVEX'], [4300, 'TURBOZADE']],
     overpasses: [[3294, 25]],
   },
+  // Early morning in the Ardennes: cold light, pines and mist in the valleys.
+  spa: {
+    sky: { top: '#3d5a94', mid: '#93a6cf', low: '#f4cfc0', sun: '#ffe2c4', cloud: 0.95, cloudColour: '#dfe0ee' },
+    sun: { from: [0.68, 0.4, -0.3], colour: '#ffd9b8', power: 2.9 },
+    shade: { sky: '#aab6dc', ground: '#5f7058', power: 2.5 },
+    haze: { colour: '#c9c6d8', from: 40, to: 850 },
+    exposure: 1.04,
+    land: { grass: '#5b9a4c', dark: '#4a8644', meadow: '#7ba655', wood: '#3e5738', gravel: '#c9b59a' },
+    leaf: ['#47803f', '#5f9145', '#3c7544', '#78984a', '#b98a42'],
+    pine: ['#23563f', '#2f6448'],
+    trees: { pine: 0.72, birch: 0.4, turning: 0.06, size: 1.3, gap: 9 },
+    roof: '#5d6078',
+    stand: '#f0a91e',
+    ridges: ['#5f7f86', '#8397ab', '#a9b3ca'],
+    arches: [[150, 'NEONOL'], [1720, 'KORVEX'], [5560, 'PIXELTONE']],
+  },
 };
 export const LOOKS = Object.fromEntries(Object.entries(looks).map(([id, look]) => [id, { ...evening, ...look }]));
