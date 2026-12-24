@@ -68,6 +68,33 @@ other project.
 
 Labels are Feature, Improvement and Bug. Epic is only for the five above.
 
+## Running and testing
+
+- `npm run dev` serves the game at http://localhost:8686.
+- `npm test` checks the track, handling, controls and lap timer in under a
+  second. Run it before every commit.
+- `npm run playtest -- 25 <folder>` drives with key presses in a separate
+  Chrome, then reports errors and frame rate and saves screenshots. Close other
+  copies of the game first, or the frame rate reads low.
+- In development the console has `apex`: `apex.run(10)` drives ten seconds at
+  once. This can save a best lap, so clear `apex-86.best.brands-hatch` from
+  local storage afterwards.
+
+## Code layout
+
+- `src/tracks/`: track data, and `track.js`, which answers where a point is on
+  the track and how high the ground is. Everything uses its ground height, so
+  the car and the scenery always agree.
+- `src/car/`: `physics.js` is the handling, with its numbers at the top.
+  `model.js` builds the car, `visual.js` moves the body, `effects.js` is smoke,
+  sparks and skids. `autopilot.js` drives the title screen and the tests.
+- `src/world/`: road, scenery, sky, and textures painted in code.
+- `src/game/`: camera, controls, laps and the on-screen display.
+- `tools/`: the track builder and the play-test. See `tools/README.md`.
+
+Keep `track.js`, `physics.js`, `autopilot.js` and `laps.js` free of graphics, so
+the tests can run them.
+
 ## This repository is public
 
 Anyone can read every file, commit message and author line, including old
