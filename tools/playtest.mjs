@@ -1,6 +1,6 @@
 // Plays the game in a separate Chrome with key presses, and reports errors,
 // the frame rate and how the race went. Start `npm run dev` first.
-//   npm run playtest -- [seconds] [folder for screenshots]
+//   npm run playtest -- [seconds] [folder for screenshots] [circuit]
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,6 +8,7 @@ import { join } from 'node:path';
 
 const seconds = Number(process.argv[2]) || 25;
 const shots = process.argv[3];
+const circuit = process.argv[4] ?? 'brands-hatch';
 const url = process.env.URL_TO_TEST ?? 'http://localhost:8686/';
 const profile = mkdtempSync(join(tmpdir(), 'apex-playtest-'));
 const chrome = spawn(process.env.CHROME ?? 'google-chrome', [
@@ -48,10 +49,11 @@ try {
   await send('Runtime.enable');
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 993, deviceScaleFactor: 1, mobile: false });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('apex-86.choice', '{"circuit":"${circuit}"}'); } catch {}` });
   await send('Page.navigate', { url });
   await run('for (let i = 0; i < 100 && !window.apex; i += 1) await new Promise((r) => setTimeout(r, 100)); if (!window.apex) throw new Error("The game did not start");');
   await run('await new Promise((r) => setTimeout(r, 2500));');
-  await shoot('title');
+  await shoot(`${circuit}-title`);
   const report = await run(`
     const key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code, cancelable: true }));
     key('keydown', 'Enter');
@@ -86,7 +88,7 @@ try {
       fps: Math.round(1000 * gaps.length / gaps.reduce((a, b) => a + b)), slowest1in20: Math.round(sorted[Math.floor(sorted.length * 0.95)]) + ' ms',
       metres: Math.round(car.spot.s), topSpeed: Math.round(top * 3.6), hits, offRoadFrames: off, place: apex.race.player.place, raceTime: Math.round(apex.race.clock), contacts: apex.race.contacts, sound: JSON.stringify(apex.sound.state), laps: apex.laps.finished, best: apex.laps.best,
     };`);
-  await shoot('driving');
+  await shoot(`${circuit}-driving`);
   if (!JSON.parse(report.sound).heard) errors.push('No music is playing');
   console.log(report);
   console.log(errors.length ? `Problems:\n${[...new Set(errors)].join('\n')}` : 'No errors or warnings.');

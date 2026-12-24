@@ -11,7 +11,7 @@ import { createEffects } from './car/effects.js';
 import { createCircuit } from './world/circuit.js';
 import { createScenery } from './world/scenery.js';
 import { createSky, createSurroundings } from './world/sky.js';
-import { PALETTE, SUN } from './world/palette.js';
+import { LOOKS } from './world/looks.js';
 import { groundTexture } from './world/textures.js';
 import { createChase } from './game/camera.js';
 import { createChooser } from './game/chooser.js';
@@ -35,34 +35,54 @@ const store = createStore(storage, { cars: CARS, circuits: CIRCUITS, levels: LEV
 function start(choice, data) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.06;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog('#f0b8a0', 260, 1500);
+  scene.fog = new THREE.Fog('#fff', 1, 2);
   const camera = new THREE.PerspectiveCamera(60, 1, 0.25, 2600);
   scene.add(camera);
 
-  // The car's paint reflects the same evening sky.
   const sky = createSky();
-  const skyScene = new THREE.Scene();
-  skyScene.add(createSky(), createSurroundings());
-  const environment = new THREE.PMREMGenerator(renderer).fromScene(skyScene, 0.02).texture;
   scene.add(sky);
-
-  const sunDirection = new THREE.Vector3(...SUN).normalize();
-  const sun = new THREE.DirectionalLight(PALETTE.light, 3.4);
+  const sunDirection = new THREE.Vector3();
+  const sun = new THREE.DirectionalLight();
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 60 });
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.02;
-  scene.add(sun, sun.target, new THREE.HemisphereLight(PALETTE.shade, PALETTE.bounce, 2.3));
+  const shade = new THREE.HemisphereLight();
+  scene.add(sun, sun.target, shade);
+  // The cars' paint reflects the same sky.
+  const skyScene = new THREE.Scene();
+  const reflected = createSky();
+  skyScene.add(reflected, createSurroundings());
+  const reflections = new THREE.PMREMGenerator(renderer);
+  let mirror = null;
+  const reflectIn = (root) => root.traverse(({ material }) => { for (const m of [material ?? []].flat()) if (m.envMap) m.envMap = mirror.texture; });
+  // Sets the time of day.
+  function light(look) {
+    sky.userData.setLook(look);
+    reflected.userData.setLook(look);
+    renderer.toneMappingExposure = look.exposure;
+    scene.fog.color.set(look.haze.colour);
+    Object.assign(scene.fog, { near: look.haze.from, far: look.haze.to });
+    sunDirection.set(...look.sun.from).normalize();
+    sun.color.set(look.sun.colour);
+    sun.intensity = look.sun.power;
+    shade.color.set(look.shade.sky);
+    shade.groundColor.set(look.shade.ground);
+    shade.intensity = look.shade.power;
+    const old = mirror;
+    mirror = reflections.fromScene(skyScene, 0.02);
+    old?.dispose();
+  }
+  light(LOOKS[choice.circuit]);
 
   const ground = new THREE.MeshLambertMaterial({ map: groundTexture(), vertexColors: true });
   // One set of opponent cars is kept, and handed to the drivers of each race.
-  const fleet = createFleet(environment, FIELD.map(({ car, number }) => ({ car, number, livery: LIVERIES[number] })));
+  const fleet = createFleet(mirror.texture, FIELD.map(({ car, number }) => ({ car, number, livery: LIVERIES[number] })));
   scene.add(fleet.group);
   const rivals = FIELD.map((who, n) => ({ who, visual: createCarVisual(fleet.models[n]) }));
   const effects = createEffects(scene, camera);
@@ -71,7 +91,6 @@ function start(choice, data) {
   const volumes = store.volumes();
   const sound = createSound(volumes);
 
-  const RACE_LAPS = 3;
   const STILL = { steer: 0, throttle: 0, brake: 0, handbrake: false };
   const SHOW = { skill: 0.93, bold: 0.6, nerve: 1, seed: 9 };
   let track;
@@ -90,8 +109,15 @@ function start(choice, data) {
   let placed = { now: 0, since: 0, told: 0 };
   let refresh = 0;
 
+  const garage = {};
   // Swaps the whole world for another circuit.
   function build(id, data) {
+    const look = LOOKS[id];
+    if (track) {
+      light(look);
+      reflectIn(fleet.group);
+      for (const { model: made } of Object.values(garage)) reflectIn(made.root);
+    }
     for (const old of [circuit, scenery]) {
       if (!old) continue;
       scene.remove(old);
@@ -102,19 +128,18 @@ function start(choice, data) {
       });
     }
     track = createTrack(data);
-    scenery = createScenery(track, ground);
-    circuit = createCircuit(track, ground);
+    scenery = createScenery(track, ground, look);
+    circuit = createCircuit(track, ground, look);
     scene.add(circuit, scenery);
     hud.setTrack(track);
     effects.setTrack(track);
     built = id;
   }
   // Puts you in the car you chose. Cars stay in the garage once made.
-  const garage = {};
   function takeCar(id) {
     if (model) scene.remove(model.root);
     if (!garage[id]) {
-      const made = createCarModel(environment, { car: id, number: YOU.number, livery: LIVERIES[YOU.number] });
+      const made = createCarModel(mirror.texture, { car: id, number: YOU.number, livery: LIVERIES[YOU.number] });
       garage[id] = { model: made, visual: createCarVisual(made) };
     }
     ({ model, visual } = garage[id]);
@@ -158,7 +183,7 @@ function start(choice, data) {
   }
   function drive(withRivals = versus) {
     versus = withRivals;
-    if (versus) newRace({ laps: RACE_LAPS });
+    if (versus) newRace({ laps: CIRCUITS[built].laps });
     else { newRace({ laps: Infinity, field: [], rolling: true }); hud.say('GO!', clock, 1.4, 'good'); sound.go(); }
     show('drive');
     document.activeElement?.blur();
@@ -167,7 +192,7 @@ function start(choice, data) {
   const demo = () => newRace({ laps: Infinity, rolling: true });
   function toTitle() {
     demo();
-    document.getElementById('where').textContent = `${CARS[choice.car].name} · ${CIRCUITS[choice.circuit].name} · ${RACE_LAPS} laps · ${FIELD.length + 1} cars`;
+    document.getElementById('where').textContent = `${CARS[choice.car].name} · ${CIRCUITS[choice.circuit].name} · ${CIRCUITS[choice.circuit].laps} laps · ${FIELD.length + 1} cars`;
     show('title');
     document.getElementById('drive').focus();
   }

@@ -48,10 +48,10 @@ function ribbon(track, row, { vTile = 1, closed = true } = {}) {
   return geometry;
 }
 
-function createVerge(track, ground) {
-  const grass = [new THREE.Color(PALETTE.grass), new THREE.Color(PALETTE.grassDark)];
-  const gravel = new THREE.Color(PALETTE.gravel);
-  const deep = new THREE.Color(PALETTE.grassDark);
+function createVerge(track, ground, { land }) {
+  const grass = [new THREE.Color(land.grass), new THREE.Color(land.dark)];
+  const gravel = new THREE.Color(land.gravel);
+  const deep = new THREE.Color(land.dark);
   const group = new THREE.Group();
   for (const side of [1, -1]) {
     const width = side > 0 ? track.left : track.right;
@@ -84,9 +84,9 @@ function createRoad(track) {
   return mesh;
 }
 
-function createKerbs(track) {
+function createKerbs(track, look) {
   const group = new THREE.Group();
-  const material = new THREE.MeshLambertMaterial({ map: kerbTexture(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const material = new THREE.MeshLambertMaterial({ map: kerbTexture(look.kerb), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   for (const side of [1, -1]) {
     const width = side > 0 ? track.left : track.right;
     const wanted = Array.from(track.curve, (k) => Math.abs(k) > 0.006);
@@ -97,7 +97,7 @@ function createKerbs(track) {
       const w = width[i];
       const row = [[w - 0.12, 0.012, 0], [w + 0.5, 0.07, 0.5], [w + 1.15, 0.06, 0.95], [w + 1.25, -0.05, 1]].map(([o, lift, u]) => [o * side, lift, u]);
       return side > 0 ? row.reverse() : row;
-    }, { vTile: 4 });
+    }, { vTile: look.kerb.length * 2 });
     const mesh = new THREE.Mesh(geometry, material);
     mesh.receiveShadow = true;
     group.add(mesh);
@@ -152,7 +152,7 @@ function createBoards(track) {
           }
         }
         const b = positions.length / 3 - 4;
-        index.push(b, b + 2, b + 1, b + 2, b + 3, b + 1);
+        index.push(...(side > 0 ? [b, b + 2, b + 1, b + 2, b + 3, b + 1] : [b, b + 1, b + 2, b + 2, b + 1, b + 3]));
         i += 4;
       }
       i += 6;
@@ -163,7 +163,9 @@ function createBoards(track) {
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setIndex(index);
   geometry.computeVertexNormals();
-  return new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ map: boardsTexture(), side: THREE.DoubleSide }));
+  const group = new THREE.Group();
+  group.add(new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ map: boardsTexture() })), new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color: '#4a4658', side: THREE.BackSide })));
+  return group;
 }
 
 // Places a mesh on the track, facing oncoming cars.
@@ -323,10 +325,10 @@ function createMarkers(track) {
   return group;
 }
 
-export function createCircuit(track, ground) {
+export function createCircuit(track, ground, look) {
   const group = new THREE.Group();
   const start = createStart(track);
-  group.add(createVerge(track, ground), createRoad(track), createKerbs(track), createBarriers(track), createBoards(track), start, createMarkers(track));
+  group.add(createVerge(track, ground, look), createRoad(track), createKerbs(track, look), createBarriers(track), createBoards(track), start, createMarkers(track));
   group.userData.setLights = start.userData.setLights;
   group.traverse((o) => { o.matrixAutoUpdate = false; o.updateMatrix(); });
   return group;

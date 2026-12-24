@@ -65,7 +65,9 @@ export function createDriver(track, pace, { skill = 0.93, bold = 0.5, nerve = 0.
 
     // --- how fast to go
     const soon = track.at(i + 3);
-    const away = clamp(Math.abs(lane - track.line[soon]) / 3, 0, 1);
+    const tight = clamp((Math.abs(track.curve[track.at(soon + 5)]) - 0.03) / 0.03, 0, 1);
+    // Off the racing line, corners are tighter than they look from it.
+    const away = clamp(Math.max(Math.abs(lane - track.line[far]), Math.abs(car.spot.offset - track.line[i]) - 0.6) / lerp(2.4, 0.9, tight), 0, 1);
     let limit = Math.min(pace.line[soon], lerp(pace.line[soon], pace.wide[soon], away)) * skill * trim;
     if (slip === 'late') limit *= 1.16;
     for (const { car: other, ahead } of others) {
@@ -77,11 +79,30 @@ export function createDriver(track, pace, { skill = 0.93, bold = 0.5, nerve = 0.
       const space = Math.max(ahead - 5.4, 0);
       limit = Math.min(limit, Math.sqrt(Math.max(other.speed, 0) ** 2 + 2 * 9 * space) + (space > 2 ? 0.8 : -0.8));
     }
+    // Two cars don't fit side by side round a very tight corner: whoever is on
+    // the outside lets the other go first.
+    const tightest = tightSoon(i, 12 + v * 1.1);
+    if (tightest) {
+      for (const { car: other, ahead } of others) {
+        if (ahead < -2.5 || ahead > 5.5) continue;
+        const inside = (other.spot.offset - car.spot.offset) * Math.sign(tightest);
+        if (inside > 0.8 && inside < 4.5) limit = Math.min(limit, Math.max(other.speed - 1.8, 6));
+      }
+    }
     const spare = limit - v;
     input.throttle = slip === 'gear' ? 0 : clamp(spare * 0.7 + 0.3, 0, 1);
     input.brake = clamp(-spare * 0.4 - 0.15, 0, 1);
     return input;
   };
+
+  // The bend of the first very tight corner within `reach` metres, or 0.
+  function tightSoon(i, reach) {
+    for (let k = 0; k * track.step < reach; k += 3) {
+      const bend = track.curve[track.at(i + k)];
+      if (Math.abs(bend) > 0.05) return bend;
+    }
+    return 0;
+  }
 
   function decide(car, others, i, v, sinceStart) {
     driver.passing = false;

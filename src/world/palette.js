@@ -7,5 +7,3 @@ export const PALETTE = {
   kerbA: '#d8342c', kerbB: '#f6f1e6',
   neon: { pink: '#ff3d8b', orange: '#ff8a2a', teal: '#18c7c0', navy: '#1c2466', cream: '#fff4de' },
 };
-// Where the sun is, as seen from the car: low in the west.
-export const SUN = [-0.72, 0.42, 0.42];

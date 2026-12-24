@@ -3,21 +3,33 @@
 Everything not listed here (code, cars, liveries, textures) was made for this
 game. The cars, teams and sponsors are invented.
 
-## Track data: `src/tracks/brands-hatch.json`
+## Track data: `src/tracks/*.json`
 
-Built by `tools/build-track.mjs` from:
+Built by `tools/build-track.mjs`. For every circuit:
 
 - **Centre line, road widths and racing line:** [TUMFTM racetrack-database](https://github.com/TUMFTM/racetrack-database),
   Technical University of Munich, licensed under LGPL-3.0. Its centre lines
   come from OpenStreetMap.
 - **Corner positions, woods, trees and buildings:** © [OpenStreetMap](https://www.openstreetmap.org/copyright)
   contributors, licensed under the [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
-- **Heights:** [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)
-  on AWS, by Mapzen. United Kingdom terrain data © Environment Agency copyright
-  and/or database right 2015. All rights reserved.
+- **Hills on the skyline:** [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)
+  on AWS, by Mapzen, described below. Brands Hatch has none.
 
-Because it is derived from OpenStreetMap, the track file itself is available
-under the ODbL 1.0.
+The heights of the road and the land around it have been resampled, smoothed and
+measured from the start line. They come from:
+
+- **Brands Hatch:** Terrain Tiles. United Kingdom terrain data © Environment
+  Agency copyright and/or database right 2015. All rights reserved.
+- **Monza:** DTM 5x5 (ed. 2015), Regione Lombardia,
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+The Terrain Tiles also hold: Europe terrain data produced using Copernicus data
+and information funded by the European Union, EU-DEM layers; SRTM data courtesy
+of the U.S. Geological Survey; and ETOPO1, U.S. National Oceanic and Atmospheric
+Administration.
+
+Because they are derived from OpenStreetMap, the track files themselves are
+available under the ODbL 1.0.
 
 This game is not connected to or endorsed by the owners of any circuit.
 

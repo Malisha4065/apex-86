@@ -160,7 +160,7 @@ export function createTrack(data) {
   function freeRoom(side) {
     const spot = {};
     return Float32Array.from({ length: count }, (_, i) => {
-      let out = 4;
+      let out = Math.max(4, (side > 0 ? left : right)[i] + 4.4);
       while (out < 34) {
         const px = x[i] + tz[i] * side * (out + 1);
         const pz = z[i] - tx[i] * side * (out + 1);

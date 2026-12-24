@@ -8,7 +8,12 @@ An arcade racing game for desktop browsers. Pick a real circuit, pick a classic
 - Cars inspired by the racers of the era
 - An 80s look and soundtrack
 
-So far there is one circuit, Brands Hatch, and five cars:
+There are two circuits, each with its own time of day:
+
+- **Brands Hatch**, United Kingdom: blind crests and woods on a summer evening.
+- **Monza**, Italy: long straights and tight chicanes in a golden royal park.
+
+And five cars:
 
 - **Kessler K3:** a turbo touring car. Steady, and good for learning a circuit.
 - **Brenner S23:** a nimble saloon. Quick through corners, slower on straights.
@@ -19,7 +24,7 @@ So far there is one circuit, Brands Hatch, and five cars:
 - **Veltrano V8:** a wedge supercar. Fastest on the straights, but slow to stop
   and clumsy in slow corners.
 
-Race nine opponents over three laps on easy, normal or hard, or drive alone in time
+Race nine opponents over two or three laps on easy, normal or hard, or drive alone in time
 trial. You start last. Choose **Car and circuit** on the title screen to change
 either one. Your choice is remembered, and so is your best lap for each car on
 each circuit.
@@ -47,4 +52,4 @@ npm run dev
 Then open http://localhost:8686. `npm test` checks the game's logic, and
 `npm run build` makes the version to put online, in `dist/`.
 
-The track is built from open data, and the music is free to share. See [CREDITS.md](CREDITS.md).
+The tracks are built from open data, and the music is free to share. See [CREDITS.md](CREDITS.md).

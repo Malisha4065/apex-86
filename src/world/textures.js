@@ -1,7 +1,6 @@
 // Every texture is painted here in code, so there are no image files.
 import * as THREE from 'three';
 import { createRandom } from '../engine/maths.js';
-import { PALETTE } from './palette.js';
 
 export function paint(width, height, draw, { repeat = false, mips = true } = {}) {
   const canvas = document.createElement('canvas');
@@ -54,11 +53,8 @@ export const roadTexture = () => paint(1024, 1024, (ctx, w, h) => {
   ctx.fillRect(w * 0.974, 0, w * 0.014, h);
 }, { repeat: true });
 
-export const kerbTexture = () => paint(64, 256, (ctx, w, h) => {
-  ctx.fillStyle = PALETTE.kerbA;
-  ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = PALETTE.kerbB;
-  ctx.fillRect(0, h / 2, w, h / 2);
+export const kerbTexture = (colours) => paint(64, 256, (ctx, w, h) => {
+  colours.forEach((colour, n) => { ctx.fillStyle = colour; ctx.fillRect(0, (n * h) / colours.length, w, h / colours.length + 1); });
 }, { repeat: true });
 
 export const armcoTexture = () => paint(256, 128, (ctx, w, h) => {
@@ -103,11 +99,10 @@ export const boardsTexture = () => paint(1024, 1024, (ctx, w, h) => {
   });
 });
 
-export const crowdTexture = () => paint(512, 256, (ctx, w, h) => {
+export const crowdTexture = (shirts) => paint(512, 256, (ctx, w, h) => {
   const random = createRandom(23);
   ctx.fillStyle = '#4b4660';
   ctx.fillRect(0, 0, w, h);
-  const shirts = ['#ff3d8b', '#ffcf3a', '#18c7c0', '#fff4de', '#d8342c', '#3f6fd8', '#ff8a2a', '#f4f4f4', '#2b2b46'];
   for (let y = 10; y < h; y += 16) {
     ctx.fillStyle = '#35314a';
     ctx.fillRect(0, y + 8, w, 5);

@@ -1,0 +1,22 @@
+{
+  "id": "brands-hatch",
+  "name": "Brands Hatch",
+  "country": "United Kingdom",
+  "lat": 51.35967,
+  "lon": 0.26055,
+  "angle": 0,
+  "osmWays": [4906929, 4928103, 25804641, 25804653, 25804669, 25804824, 25804846, 25804875, 25804935, 25804993, 25804999, 25805012, 25805047, 25805049, 25805072, 171570161, 171570162, 171570163, 171570164, 171570165, 171570166, 171570167, 171570251, 171570252, 820329314, 820329315],
+  "corners": [
+    {"name": "Paddock Hill Bend", "from": 220, "to": 420},
+    {"name": "Druids", "from": 565, "to": 685},
+    {"name": "Graham Hill Bend", "from": 785, "to": 894},
+    {"name": "Surtees", "from": 1165, "to": 1299},
+    {"name": "Hawthorn Bend", "from": 1955, "to": 2120},
+    {"name": "Westfield Bend", "from": 2330, "to": 2460},
+    {"name": "Dingle Dell", "from": 2570, "to": 2740},
+    {"name": "Sheene Curve", "from": 2740, "to": 2844},
+    {"name": "Stirlings Bend", "from": 2939, "to": 3039},
+    {"name": "Clark Curve", "from": 3415, "to": 3674}
+  ],
+  "terrain": {"x0": -720, "z0": -520, "step": 10, "cols": 176, "rows": 196}
+}

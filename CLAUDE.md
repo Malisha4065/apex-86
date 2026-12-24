@@ -71,9 +71,9 @@ Labels are Feature, Improvement and Bug. Epic is only for the five above.
 ## Running and testing
 
 - `npm run dev` serves the game at http://localhost:8686.
-- `npm test` checks the track, handling, controls and lap timer in under a
-  second. Run it before every commit.
-- `npm run playtest -- 25 <folder>` drives with key presses in a separate
+- `npm test` checks the tracks, handling, races, controls and sound in about ten
+  seconds. Run it before every commit.
+- `npm run playtest -- 25 <folder> <circuit>` drives with key presses in a separate
   Chrome, then reports errors and frame rate and saves screenshots. Close other
   copies of the game first, or the frame rate reads low.
 - In development the console has `apex`: `apex.run(10)` drives ten seconds at
@@ -103,7 +103,9 @@ Labels are Feature, Improvement and Bug. Epic is only for the five above.
   `mix.js` decides how loud each one is, `sound.js` plays them and the music,
   `jukebox.js` keeps the music going when a track fails to load.
   Files in `files/` must be CC0 or similar, and listed in `CREDITS.md`.
-- `src/world/`: road, scenery, sky, and textures painted in code.
+- `src/world/`: road, scenery, sky, and textures painted in code. `looks.js` is
+  each circuit's time of day, colours, trees and landmarks, `skyline.js` the
+  hills on the horizon, `landmarks.js` the arches and old bridge.
 - `src/game/`: camera, controls, laps and the on-screen display. `chooser.js` is
   the car and circuit screen, `store.js` is what the game remembers.
 - To add a car: list it in `cars.js` with its handling, make its shape and add
@@ -111,8 +113,9 @@ Labels are Feature, Improvement and Bug. Epic is only for the five above.
   a few drivers in `FIELD` in `race.js`. Give each car a clear strength and
   weakness, but keep lap times within about a second of the others; the tests check.
   Search the web for its name first, in case it is a real maker or means
-  something unpleasant. To add a circuit: list
-  it in `circuits.js`, with its data in `<id>.json`.
+  something unpleasant.
+- To add a circuit: follow `tools/README.md` to build its data, list it in
+  `circuits.js`, and give it a look of its own in `looks.js`.
 - `tools/`: the track builder and the play-test. See `tools/README.md`.
 
 Opponents drive the same cars as the player can, and only differ in how hard they

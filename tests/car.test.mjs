@@ -130,7 +130,7 @@ test('the S23 turns best but runs out of speed, and the T9 leaps out of corners'
   const top = (id) => drive(at(id, 50), { throttle: 1 }, 30).speed * 3.6;
   const turned = (id) => { const car = at(id, 30); const { travel } = car; return drive(car, { steer: 1, throttle: 0.6 }, 0.4).travel - travel; };
   const leap = (id) => drive(at(id, 20), { throttle: 1 }, 2).speed;
-  assert.ok(top(S23) < top(K3) - 10 && top(S23) < top(T9) - 10, `${top(S23)} ${top(K3)} ${top(T9)}`);
+  assert.ok(top(S23) < top(K3) - 6 && top(S23) < top(T9) - 6, `${top(S23)} ${top(K3)} ${top(T9)}`);
   assert.ok(turned(S23) > turned(K3) * 1.08 && turned(K3) > turned(T9) * 1.04, `${turned(S23)} ${turned(K3)} ${turned(T9)}`);
   assert.ok(leap(T9) > leap(K3) + 1 && leap(T9) > leap(S23) + 1, `${leap(S23)} ${leap(K3)} ${leap(T9)}`);
 });

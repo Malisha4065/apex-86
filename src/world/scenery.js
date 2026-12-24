@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, createRandom, lerp } from '../engine/maths.js';
-import { PALETTE } from './palette.js';
 import { isOpenGround } from './circuit.js';
+import { createLandmarks } from './landmarks.js';
+import { createSkyline } from './skyline.js';
 import { crowdTexture, wallTexture } from './textures.js';
 
 function pointInside(shape, x, z) {
@@ -21,14 +22,14 @@ const boundsOf = (shape) => {
   return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
 };
 
-function createLand(track, woods, ground) {
+function createLand(track, woods, cleared, ground, { land }) {
   const { x0, z0, step, cols, rows } = track.data.terrain;
   const positions = [];
   const uvs = [];
   const colours = [];
   const index = [];
   const tone = new THREE.Color();
-  const [grass, meadow, floor] = [PALETTE.grass, PALETTE.meadow, PALETTE.woodFloor].map((c) => new THREE.Color(c));
+  const [grass, meadow, floor] = [land.grass, land.meadow, land.wood].map((c) => new THREE.Color(c));
   for (let r = 0; r < rows; r += 1) {
     for (let c = 0; c < cols; c += 1) {
       const x = x0 + c * step;
@@ -44,7 +45,7 @@ function createLand(track, woods, ground) {
       uvs.push(x / 6, z / 6);
       const patch = 0.5 + 0.5 * Math.sin(x * 0.013 + Math.sin(z * 0.017) * 2) * Math.cos(z * 0.011);
       tone.copy(grass).lerp(meadow, patch * 0.8);
-      if (woods.some((w) => x > w.box.x0 && x < w.box.x1 && z > w.box.z0 && z < w.box.z1 && pointInside(w.shape, x, z))) tone.copy(floor);
+      if (woods.some((w) => x > w.box.x0 && x < w.box.x1 && z > w.box.z0 && z < w.box.z1 && pointInside(w.shape, x, z)) && !cleared(x, z)) tone.copy(floor);
       colours.push(tone.r, tone.g, tone.b);
       if (r && c) {
         const d = r * cols + c;
@@ -108,12 +109,13 @@ function treeShapes() {
   return { near: { oak, birch, pine }, far };
 }
 
-function createTrees(track, woods) {
+function createTrees(track, woods, cleared, look) {
+  const mix = look.trees;
   const random = createRandom(86);
   const spots = [];
   const add = (x, z, size) => {
     if (!isOpenGround(track, x, z, 3.5)) return;
-    spots.push({ x, z, size, kind: random() < 0.24 ? 'pine' : random() < 0.35 ? 'birch' : 'oak' });
+    spots.push({ x, z, size: size * mix.size, kind: random() < mix.pine ? 'pine' : random() < mix.birch ? 'birch' : 'oak' });
   };
   const near = (x, z, limit) => {
     for (let i = 0; i < track.count; i += 25) if ((track.x[i] - x) ** 2 + (track.z[i] - z) ** 2 < limit * limit) return true;
@@ -121,11 +123,11 @@ function createTrees(track, woods) {
   };
   for (const wood of woods) {
     const { x0, x1, z0, z1 } = wood.box;
-    for (let x = x0; x < x1; x += 7) {
-      for (let z = z0; z < z1; z += 7) {
-        const px = x + random() * 6;
-        const pz = z + random() * 6;
-        if (!pointInside(wood.shape, px, pz)) continue;
+    for (let x = x0; x < x1; x += mix.gap) {
+      for (let z = z0; z < z1; z += mix.gap) {
+        const px = x + random() * (mix.gap - 1);
+        const pz = z + random() * (mix.gap - 1);
+        if (!pointInside(wood.shape, px, pz) || cleared(px, pz)) continue;
         // Dense beside the track, thinner where nobody goes.
         if (!near(px, pz, 95) && random() > 0.2) continue;
         add(px, pz, 0.95 + random() * 0.75);
@@ -160,9 +162,9 @@ function createTrees(track, woods) {
       place.scale.set(spot.size, spot.size * (0.85 + random() * 0.4), spot.size);
       place.updateMatrix();
       mesh.setMatrixAt(i, place.matrix);
-      const tones = spot.kind === 'pine' ? PALETTE.pine : PALETTE.leaf;
+      const tones = spot.kind === 'pine' ? look.pine : look.leaf;
       // Mostly greens, with the odd turning tree.
-      const pick = spot.kind === 'pine' ? Math.floor(random() * 2) : random() < 0.05 ? 4 : Math.floor(random() * 4);
+      const pick = spot.kind === 'pine' ? Math.floor(random() * 2) : random() < mix.turning ? 4 : Math.floor(random() * 4);
       mesh.setColorAt(i, colour.set(tones[pick]).offsetHSL(0, 0, (random() - 0.5) * 0.05));
     });
     mesh.computeBoundingSphere();
@@ -177,9 +179,9 @@ function createTrees(track, woods) {
   group.userData.count = spots.length;
   group.userData.update = (eye) => {
     for (const { mesh, plain, centre, radius } of chunks) {
-      const close = Math.hypot(centre.x - eye.x, centre.z - eye.z) - radius < 45;
-      mesh.visible = close;
-      plain.visible = !close;
+      const away = Math.hypot(centre.x - eye.x, centre.z - eye.z) - radius;
+      mesh.visible = away < 45;
+      plain.visible = away >= 45 && away < look.haze.to; // further off, the haze hides them
     }
   };
   return group;
@@ -187,7 +189,7 @@ function createTrees(track, woods) {
 
 const HEIGHTS = { house: 6, detached: 6, garage: 2.8, garages: 2.8, shed: 2.6, hut: 2.8, kiosk: 3, roof: 4, hotel: 11, industrial: 7, barn: 6, office: 8, retail: 5, silo: 9 };
 
-function createBuildings(track) {
+function createBuildings(track, look) {
   const group = new THREE.Group();
   const walls = [];
   const roofs = [];
@@ -219,17 +221,17 @@ function createBuildings(track) {
     walls.push(side);
   }
   group.add(new THREE.Mesh(mergeGeometries(walls), new THREE.MeshLambertMaterial({ map: wallTexture() })));
-  group.add(new THREE.Mesh(mergeGeometries(roofs), new THREE.MeshLambertMaterial({ color: '#a5605a', side: THREE.DoubleSide })));
-  group.add(createStands(track, stands));
+  group.add(new THREE.Mesh(mergeGeometries(roofs), new THREE.MeshLambertMaterial({ color: look.roof, side: THREE.DoubleSide })));
+  group.add(createStands(track, stands, look));
   return group;
 }
 
 // Each stand slopes up and away from the road, with a crowd and a roof.
-function createStands(track, stands) {
+function createStands(track, stands, look) {
   const group = new THREE.Group();
-  const crowd = new THREE.MeshLambertMaterial({ map: crowdTexture(), side: THREE.DoubleSide });
+  const crowd = new THREE.MeshLambertMaterial({ map: crowdTexture(look.shirts), side: THREE.DoubleSide });
   const frame = new THREE.MeshLambertMaterial({ color: '#e9e2ea', side: THREE.DoubleSide });
-  const cover = new THREE.MeshLambertMaterial({ color: '#3a4fae', side: THREE.DoubleSide });
+  const cover = new THREE.MeshLambertMaterial({ color: look.stand, emissive: look.stand, emissiveIntensity: 0.22, side: THREE.DoubleSide });
   const parts = new Map([[crowd, []], [frame, []], [cover, []]]);
   const quad = (a, b, c, d, material, u = 1, v = 1) => {
     const geometry = new THREE.BufferGeometry();
@@ -267,8 +269,7 @@ function createStands(track, stands) {
     const depth = Math.max(...shape.map((s) => (s[0] - p[0]) * back[0] + (s[1] - p[1]) * back[1]));
     build(p, along, back, size, clamp(depth, 4, 16), low + 0.5);
   }
-  // Extra stands on the outside of the main straight.
-  for (const [s, side, length] of [[3780, 1, 46], [3835, 1, 46], [20, 1, 50]]) {
+  for (const [s, side, length] of look.stands) {
     const i = track.at(Math.round(s / track.step));
     const out = (side > 0 ? track.leftSide : track.rightSide).wall[i] + 5;
     const f = [track.tx[i], track.tz[i]];
@@ -281,11 +282,16 @@ function createStands(track, stands) {
   return group;
 }
 
-export function createScenery(track, ground) {
+export function createScenery(track, ground, look) {
   const woods = track.data.woods.map((shape) => ({ shape, box: boundsOf(shape) }));
+  // Gaps inside a wood, such as a field or the circuit itself.
+  const gaps = (track.data.clearings ?? []).map((shape) => ({ shape, box: boundsOf(shape) }));
+  const cleared = (x, z) => gaps.some(({ shape, box }) => x > box.x0 && x < box.x1 && z > box.z0 && z < box.z1 && pointInside(shape, x, z));
   const group = new THREE.Group();
-  const trees = createTrees(track, woods);
-  group.add(createLand(track, woods, ground), trees, createBuildings(track));
+  const landmarks = createLandmarks(track, look);
+  const trees = createTrees(track, woods, cleared, look);
+  group.add(createLand(track, woods, cleared, ground, look), trees, landmarks, createBuildings(track, look));
+  if (track.data.skyline && look.ridges) group.add(createSkyline(track.data.skyline, look));
   group.userData.trees = trees.userData.count;
   group.userData.update = trees.userData.update;
   return group;

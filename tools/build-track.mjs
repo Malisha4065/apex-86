@@ -1,32 +1,38 @@
-// Builds src/tracks/brands-hatch.json from open data. See tools/README.md.
-//   node tools/build-track.mjs <folder with the downloaded files>
+// Builds src/tracks/<id>.json from open data. See tools/README.md.
+//   node tools/build-track.mjs <id> <folder with the downloaded files>
 // Game coordinates: x is east, y is up, z is south, all in metres.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { openHeights } from './heights.mjs';
+import { openGrid, openHeights } from './heights.mjs';
 
-const folder = process.argv[2];
-if (!folder) throw new Error('Give the folder that holds the downloaded files.');
-const GUESS = { lat: 51.35967, lon: 0.26055 };
-const CORNERS = [
-  ['Paddock Hill Bend', 'Paddock Hill'], ['Druids', 'Druids Bend'], ['Graham Hill Bend', 'Graham Hill Bend'],
-  ['Surtees', 'Surtees'], ['Hawthorn Bend', 'Hawthorns Bend'], ['Westfield Bend', 'Westfield Bend'],
-  ['Dingle Dell', 'Dingle Dell Corner'], ['Sheene Curve', 'Sheene Curve'], ['Stirlings Bend', 'Stirlings Bend'],
-  ['Clark Curve', 'Clark Curve'],
-];
-const TERRAIN = { x0: -720, z0: -520, step: 10, cols: 176, rows: 196 };
+const [id, folder, output] = process.argv.slice(2);
+if (!folder) throw new Error('Give the circuit and the folder that holds the downloaded files.');
+const recipe = JSON.parse(readFileSync(new URL(`recipes/${id}.json`, import.meta.url), 'utf8'));
+const TERRAIN = recipe.terrain;
+const has = (prefix) => readdirSync(folder).some((name) => name.startsWith(prefix) && name.endsWith('.png'));
 const round = (v, digits = 1) => Number(v.toFixed(digits));
+const table = (name) => readFileSync(join(folder, name), 'utf8').trim().split('\n').slice(1).map((row) => row.split(',').map(Number));
 
 // --- the circuit's centre line, from the racetrack database (x east, y north)
-const line = readFileSync(join(folder, 'BrandsHatch.csv'), 'utf8').trim().split('\n').slice(1)
-  .map((row) => row.split(',').map(Number)).map(([x, y, right, left]) => ({ x, y, right, left }));
+const line = table('track.csv').map(([x, y, right, left]) => ({ x, y, right, left }));
+const n = line.length;
+let along = 0;
+line.forEach((p, i) => { const q = line[(i + 1) % n]; p.s = along; along += Math.hypot(q.x - p.x, q.y - p.y); });
+const length = along;
+// Begin the lap at the real start line.
+const shiftBy = recipe.startsAt ? line.findIndex((p) => p.s >= recipe.startsAt) : 0;
+line.push(...line.splice(0, shiftBy));
+const zero = line[0].s;
+for (const p of line) p.s = (p.s - zero + length) % length;
+const onLap = (s) => Math.round((s - zero + length) % length);
+const apart = (a, b) => { const d = Math.abs(a - b) % length; return Math.min(d, length - d); };
 
 // --- line it up with the map
 const osm = JSON.parse(readFileSync(join(folder, 'osm.json'), 'utf8')).elements;
 const perLat = 111250;
-const perLon = 111320 * Math.cos((GUESS.lat * Math.PI) / 180);
-const flat = ({ lat, lon }) => ({ x: (lon - GUESS.lon) * perLon, y: (lat - GUESS.lat) * perLat });
-const raceways = osm.filter((e) => e.tags?.highway === 'raceway' && e.tags.source === 'Bing');
+const perLon = 111320 * Math.cos((recipe.lat * Math.PI) / 180);
+const flat = ({ lat, lon }) => ({ x: (lon - recipe.lon) * perLon, y: (lat - recipe.lat) * perLat });
+const raceways = osm.filter((e) => recipe.osmWays.includes(e.id));
 const segments = raceways.flatMap((way) => way.geometry.slice(1).map((p, i) => [flat(way.geometry[i]), flat(p)]));
 
 function closest(p) {
@@ -42,7 +48,7 @@ function closest(p) {
   return best;
 }
 
-let angle = 0;
+let angle = ((recipe.angle ?? 0) * Math.PI) / 180;
 let shift = { x: 0, y: 0 };
 const place = (p) => ({
   x: p.x * Math.cos(angle) - p.y * Math.sin(angle) + shift.x,
@@ -56,8 +62,7 @@ const unplace = (p) => {
 let error = 0;
 for (let pass = 0; pass < 200; pass += 1) {
   const pairs = line.map((p) => { const from = place(p); return { from, ...closest(from) }; }).filter((m) => m.d < 60);
-  const n = pairs.length;
-  const mean = (get) => pairs.reduce((sum, m) => sum + get(m), 0) / n;
+  const mean = (get) => pairs.reduce((sum, m) => sum + get(m), 0) / pairs.length;
   const a = { x: mean((m) => m.from.x), y: mean((m) => m.from.y) };
   const b = { x: mean((m) => m.q.x), y: mean((m) => m.q.y) };
   let sin = 0;
@@ -75,15 +80,15 @@ for (let pass = 0; pass < 200; pass += 1) {
 }
 console.log(`aligned: ${error.toFixed(2)} m average error, turned ${((angle * 180) / Math.PI).toFixed(2)} degrees`);
 
-const toMap = (x, y) => { const p = place({ x, y }); return [GUESS.lat + p.y / perLat, GUESS.lon + p.x / perLon]; };
+const toMap = (x, y) => { const p = place({ x, y }); return [recipe.lat + p.y / perLat, recipe.lon + p.x / perLon]; };
 const toGame = (point) => { const p = unplace(flat(point)); return [round(p.x), round(-p.y)]; };
 
 // --- heights
-const tile = openHeights(folder, 15);
+const grid = join(folder, 'dem.json');
+const tile = existsSync(grid) ? openGrid(grid) : openHeights(folder, 15);
 const base = tile(...toMap(line[0].x, line[0].y));
 const height = (x, y) => tile(...toMap(x, y)) - base;
 const raw = line.map((p) => height(p.x, p.y));
-const n = line.length;
 // Smooth over about 25 m each way: the road is smoother than the height map.
 const smooth = raw.map((_, i) => {
   let sum = 0;
@@ -96,7 +101,7 @@ const smooth = raw.map((_, i) => {
   return sum / weight;
 });
 // --- the racing line, as a sideways offset from the centre (left is positive)
-const ideal = readFileSync(join(folder, 'raceline.csv'), 'utf8').trim().split('\n').slice(1).map((row) => row.split(',').map(Number));
+const ideal = table('raceline.csv');
 const offsets = line.map((p, i) => {
   const a = line[(i - 1 + n) % n];
   const b = line[(i + 1) % n];
@@ -109,11 +114,11 @@ const offsets = line.map((p, i) => {
     const dy = by - ay;
     const cross = side.x * dy - side.y * dx;
     if (Math.abs(cross) < 1e-6) return;
-    const along = ((ax - p.x) * dy - (ay - p.y) * dx) / cross;
+    const out = ((ax - p.x) * dy - (ay - p.y) * dx) / cross;
     const t = ((ax - p.x) * side.y - (ay - p.y) * side.x) / cross;
-    if (t >= 0 && t <= 1 && Math.abs(along) < Math.abs(best)) best = along;
+    if (t >= 0 && t <= 1 && Math.abs(out) < Math.abs(best)) best = out;
   });
-  if (Math.abs(best) > 9) throw new Error(`no racing line at point ${i}`);
+  if (Math.abs(best) > 12) throw new Error(`no racing line at point ${i}`);
   return best;
 });
 const points = line.map((p, i) => [round(p.x, 2), round(smooth[i], 2), round(-p.y, 2), round(p.right, 2), round(p.left, 2), round(offsets[i], 2)]);
@@ -125,34 +130,80 @@ for (let row = 0; row < TERRAIN.rows; row += 1) {
   }
 }
 
+// --- the hills on the skyline: how high they stand, every 5 degrees, in three
+// rings from near to far. Angles start at south and turn towards the east.
+function skyline() {
+  const wide = openHeights(folder, 11, 'wide');
+  const far = has('far_') ? openHeights(folder, 9, 'far') : null;
+  const middle = { x: line.reduce((s, p) => s + p.x, 0) / n, y: line.reduce((s, p) => s + p.y, 0) / n };
+  const eye = smooth.reduce((a, b) => a + b, 0) / n + 4;
+  return [[1600, 4000, wide], [4000, 11000, wide], [11000, far ? 70000 : 24000, far ?? wide]].map(([from, to, source]) => Array.from({ length: 72 }, (_, k) => {
+    let best = -0.02;
+    for (let turn = -2; turn <= 2; turn += 1) {
+      const a = ((k * 5 + turn) * Math.PI) / 180;
+      for (let d = from; d < to; d *= 1.02) {
+        const h = source(...toMap(middle.x + Math.sin(a) * d, middle.y - Math.cos(a) * d)) - base - eye - (d * d) / 14.7e6;
+        best = Math.max(best, h / d);
+      }
+    }
+    return Math.round(best * 1000);
+  }));
+}
+
 // --- names, woods and buildings
-let along = 0;
-const distance = line.map((p, i) => { const d = along; const q = line[(i + 1) % n]; along += Math.hypot(q.x - p.x, q.y - p.y); return d; });
-const corners = CORNERS.map(([name, osmName]) => {
-  const geometry = raceways.filter((way) => way.tags.name === osmName).flatMap((way) => way.geometry);
-  const near = geometry.map((g) => {
-    const [x, z] = toGame(g);
-    let best = 0;
-    line.forEach((p, i) => { if (Math.hypot(p.x - x, p.y + z) < Math.hypot(line[best].x - x, line[best].y + z)) best = i; });
-    return distance[best];
-  });
-  return { name, from: Math.round(Math.min(...near)), to: Math.round(Math.max(...near)) };
-});
-const inside = ([x, z]) => x > TERRAIN.x0 + 20 && x < TERRAIN.x0 + (TERRAIN.cols - 3) * TERRAIN.step
-  && z > TERRAIN.z0 + 20 && z < TERRAIN.z0 + (TERRAIN.rows - 3) * TERRAIN.step;
-const rings = (e) => (e.type === 'relation' ? e.members.filter((m) => m.role === 'outer' && m.geometry).map((m) => m.geometry) : [e.geometry]);
+const [x0, x1, z0, z1] = [TERRAIN.x0 + 20, TERRAIN.x0 + (TERRAIN.cols - 3) * TERRAIN.step, TERRAIN.z0 + 20, TERRAIN.z0 + (TERRAIN.rows - 3) * TERRAIN.step];
+const inside = ([x, z]) => x > x0 && x < x1 && z > z0 && z < z1;
+// Joins the pieces of a border into whole loops.
+function joined(pieces) {
+  const loops = [];
+  const left = pieces.map((p) => [...p]);
+  const same = (a, b) => a.lat === b.lat && a.lon === b.lon;
+  while (left.length) {
+    const loop = left.pop();
+    for (let found = true; found && !same(loop[0], loop.at(-1));) {
+      const k = left.findIndex((p) => same(p[0], loop.at(-1)) || same(p.at(-1), loop.at(-1)));
+      found = k >= 0;
+      if (found) { const [p] = left.splice(k, 1); loop.push(...(same(p[0], loop.at(-1)) ? p : p.reverse()).slice(1)); }
+    }
+    loops.push(loop);
+  }
+  return loops;
+}
+const rings = (e, role) => (e.type === 'relation' ? joined(e.members.filter((m) => m.role === role && m.geometry).map((m) => m.geometry)) : role === 'outer' ? [e.geometry] : []);
+// Cuts a shape off at the edge of the land, and drops points it can do without.
+function trim(shape) {
+  let out = shape;
+  for (const [axis, edge, sign] of [[0, x0, 1], [0, x1, -1], [1, z0, 1], [1, z1, -1]]) {
+    const next = [];
+    out.forEach((p, i) => {
+      const q = out[(i + 1) % out.length];
+      const [a, b] = [(p[axis] - edge) * sign, (q[axis] - edge) * sign];
+      if (a >= 0) next.push(p);
+      if (a >= 0 !== b >= 0) { const t = a / (a - b); next.push([round(p[0] + (q[0] - p[0]) * t), round(p[1] + (q[1] - p[1]) * t)]); }
+    });
+    out = next;
+  }
+  let last = null;
+  return out.filter((p) => { if (last && Math.hypot(p[0] - last[0], p[1] - last[1]) < 4) return false; last = p; return true; });
+}
 const isWood = (e) => e.tags?.natural === 'wood' || e.tags?.landuse === 'forest';
-const woods = osm.filter(isWood).flatMap(rings).map((ring) => ring.map(toGame)).filter((ring) => ring.length > 3 && ring.some(inside));
-const buildings = osm.filter((e) => e.type === 'way' && e.tags?.building && e.tags.building !== 'no')
-  .map((e) => ({ kind: e.tags.building, levels: Number(e.tags['building:levels']) || 0, shape: e.geometry.slice(0, -1).map(toGame) }))
-  .filter((b) => b.shape.every(inside));
+const shapes = (role) => osm.filter(isWood).flatMap((e) => rings(e, role)).map((ring) => ring.map(toGame)).filter((ring) => ring.length > 3).map(trim).filter((ring) => ring.length > 3);
+const woods = shapes('outer');
+const clearings = shapes('inner');
+const stands = recipe.stands ?? [];
+const buildings = osm.filter((e) => (e.tags?.building && e.tags.building !== 'no') || stands.includes(e.id))
+  .flatMap((e) => rings(e, 'outer').map((ring) => ({ kind: stands.includes(e.id) ? 'grandstand' : e.tags.building, levels: Number(e.tags['building:levels']) || 0, shape: ring.slice(0, -1).map(toGame) })))
+  .filter((b) => b.shape.length > 2 && b.shape.every(inside));
 const trees = osm.filter((e) => e.type === 'node' && e.tags?.natural === 'tree').map(toGame).filter(inside);
+const corners = recipe.corners.map(({ name, from, to }) => ({ name, from: onLap(from), to: onLap(to) }));
 
 const out = {
-  id: 'brands-hatch', name: 'Brands Hatch', country: 'United Kingdom', length: Math.round(along),
+  id, name: recipe.name, country: recipe.country, length: Math.round(length),
   points, corners, terrain, woods, buildings, trees,
 };
-writeFileSync(new URL('../src/tracks/brands-hatch.json', import.meta.url), `${JSON.stringify(out)}\n`);
+if (clearings.length) out.clearings = clearings;
+if (has('wide_')) out.skyline = skyline();
+writeFileSync(output ?? new URL(`../src/tracks/${id}.json`, import.meta.url), `${JSON.stringify(out)}\n`);
 console.log(`${out.length} m, ${Math.min(...smooth).toFixed(1)} to ${Math.max(...smooth).toFixed(1)} m high`);
 console.log(`${woods.length} woods, ${buildings.length} buildings, ${trees.length} trees`);
 console.log(corners.map((c) => `${c.name} ${c.from}-${c.to}`).join(', '));
