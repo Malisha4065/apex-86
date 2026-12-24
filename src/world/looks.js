@@ -61,5 +61,22 @@ const looks = {
     ridges: ['#5f7f86', '#8397ab', '#a9b3ca'],
     arches: [[150, 'NEONOL'], [1720, 'KORVEX'], [5560, 'PIXELTONE']],
   },
+  // Noon in the Alps: clear air, bright meadows and snow on the peaks.
+  spielberg: {
+    sky: { top: '#1650b4', mid: '#5aa6ea', low: '#d9effb', sun: '#ffffff', cloud: 0.6, cloudColour: '#ffffff' },
+    sun: { from: [0.35, 0.86, 0.45], colour: '#fff4dc', power: 3.7 },
+    shade: { sky: '#a6c8f2', ground: '#6f8f48', power: 2.1 },
+    haze: { colour: '#c8e2f4', from: 500, to: 3200 },
+    exposure: 0.96,
+    land: { grass: '#5fa244', dark: '#4e9040', meadow: '#8fb455', wood: '#44703a', gravel: '#d8cfc0' },
+    leaf: ['#4a9436', '#66a53c', '#3c8540', '#84b044', '#c9b23a'],
+    pine: ['#1f6240', '#2d744a'],
+    trees: { pine: 0.66, birch: 0.3, turning: 0.02, size: 1.15, gap: 8 },
+    roof: '#9c4a38',
+    stand: '#1c2466',
+    ridges: ['#4a7d5c', '#5d8a92', '#86a9cb'],
+    arches: [[190, 'TURBOZADE'], [900, 'KORVEX'], [1800, 'GRIDLOCK']],
+    snow: true,
+  },
 };
 export const LOOKS = Object.fromEntries(Object.entries(looks).map(([id, look]) => [id, { ...evening, ...look }]));

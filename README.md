@@ -8,11 +8,12 @@ An arcade racing game for desktop browsers. Pick a real circuit, pick a classic
 - Cars inspired by the racers of the era
 - An 80s look and soundtrack
 
-There are three circuits, each with its own time of day:
+There are four circuits, each with its own time of day:
 
 - **Brands Hatch**, United Kingdom: blind crests and woods on a summer evening.
 - **Monza**, Italy: long straights and tight chicanes in a golden royal park.
 - **Spa**, Belgium: seven kilometres of misty forest and big climbs.
+- **Spielberg**, Austria: short and steep, under snowy peaks.
 
 And five cars:
 

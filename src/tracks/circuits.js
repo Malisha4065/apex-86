@@ -25,4 +25,12 @@ export const CIRCUITS = {
     about: 'Seven kilometres of misty forest, with the famous climb through Eau Rouge and Raidillon.',
     load: () => import('./spa.json').then((file) => file.default),
   },
+  spielberg: {
+    name: 'Spielberg',
+    country: 'Austria',
+    length: 4315,
+    laps: 3,
+    about: 'Short and steep, under snowy peaks. Three big climbs and braking zones made for passing.',
+    load: () => import('./spielberg.json').then((file) => file.default),
+  },
 };

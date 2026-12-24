@@ -25,6 +25,8 @@ measured from the start line. They come from:
 - **Spa:** Source: Service public de Wallonie (SPW), Relief de la Wallonie,
   [Modèle Numérique de Terrain (MNT) 2021-2022](https://geodata.wallonie.be/id/a004e570-99d6-4fe5-b83d-49b774409278),
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **Spielberg:** Terrain Tiles. © offene Daten Österreichs, Digitales
+  Geländemodell (DGM) Österreich, CC BY 3.0 AT.
 
 The Terrain Tiles also hold: Europe terrain data produced using Copernicus data
 and information funded by the European Union, EU-DEM layers; SRTM data courtesy
