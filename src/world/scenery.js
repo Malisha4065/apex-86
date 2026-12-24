@@ -1,0 +1,292 @@
+// The land around the circuit: hills, woods, buildings and grandstands.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { clamp, createRandom, lerp } from '../engine/maths.js';
+import { PALETTE } from './palette.js';
+import { isOpenGround } from './circuit.js';
+import { crowdTexture, wallTexture } from './textures.js';
+
+function pointInside(shape, x, z) {
+  let inside = false;
+  for (let i = 0, j = shape.length - 1; i < shape.length; j = i, i += 1) {
+    const [xi, zi] = shape[i];
+    const [xj, zj] = shape[j];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+const boundsOf = (shape) => {
+  const xs = shape.map((p) => p[0]);
+  const zs = shape.map((p) => p[1]);
+  return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+};
+
+function createLand(track, woods, ground) {
+  const { x0, z0, step, cols, rows } = track.data.terrain;
+  const positions = [];
+  const uvs = [];
+  const colours = [];
+  const index = [];
+  const tone = new THREE.Color();
+  const [grass, meadow, floor] = [PALETTE.grass, PALETTE.meadow, PALETTE.woodFloor].map((c) => new THREE.Color(c));
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const x = x0 + c * step;
+      const z = z0 + r * step;
+      const spot = track.locate(x, z);
+      let h = track.groundHeight(x, z);
+      if (spot) {
+        // Duck under the strip that belongs to the circuit.
+        const edge = (spot.offset > 0 ? track.leftSide : track.rightSide).edge[spot.i];
+        if (Math.abs(spot.offset) < edge) h -= 2;
+      }
+      positions.push(x, h, z);
+      uvs.push(x / 6, z / 6);
+      const patch = 0.5 + 0.5 * Math.sin(x * 0.013 + Math.sin(z * 0.017) * 2) * Math.cos(z * 0.011);
+      tone.copy(grass).lerp(meadow, patch * 0.8);
+      if (woods.some((w) => x > w.box.x0 && x < w.box.x1 && z > w.box.z0 && z < w.box.z1 && pointInside(w.shape, x, z))) tone.copy(floor);
+      colours.push(tone.r, tone.g, tone.b);
+      if (r && c) {
+        const d = r * cols + c;
+        index.push(d - cols - 1, d - 1, d - cols, d - cols, d - 1, d);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return new THREE.Mesh(geometry, ground);
+}
+
+// Paints a shape one colour, darker toward the bottom.
+function tint(geometry, colour, low = 0.62) {
+  const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+  flat.deleteAttribute('uv');
+  flat.computeBoundingBox();
+  const { min, max } = flat.boundingBox;
+  const p = flat.getAttribute('position');
+  const c = new THREE.Color(colour);
+  const out = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i += 1) {
+    const light = lerp(low, 1.12, clamp((p.getY(i) - min.y) / (max.y - min.y), 0, 1));
+    out.set([c.r * light, c.g * light, c.b * light], i * 3);
+  }
+  flat.setAttribute('color', new THREE.BufferAttribute(out, 3));
+  return flat;
+}
+function lump(radius, x, y, z, squash, random, detail = 1) {
+  const geometry = new THREE.IcosahedronGeometry(radius, detail);
+  const p = geometry.getAttribute('position');
+  const push = new Map();
+  for (let i = 0; i < p.count; i += 1) {
+    const key = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => v.toFixed(2)).join();
+    if (!push.has(key)) push.set(key, 0.82 + random() * 0.36);
+    const k = push.get(key);
+    p.setXYZ(i, p.getX(i) * k + x, p.getY(i) * k * squash + y, p.getZ(i) * k + z);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+function treeShapes() {
+  const random = createRandom(3);
+  const trunk = (h) => tint(new THREE.CylinderGeometry(0.16, 0.26, h, 5, 1, true).translate(0, h / 2, 0), '#6d4b3a', 0.8);
+  const oak = mergeGeometries([
+    trunk(3), tint(lump(2.5, 0, 5, 0, 0.9, random), '#ffffff', 0.5), tint(lump(1.8, 1.4, 4, 0.7, 0.85, random), '#f0f0f0', 0.5), tint(lump(1.6, -1.2, 4.2, -0.8, 0.9, random), '#f6f6f6', 0.5),
+  ]);
+  const birch = mergeGeometries([trunk(3.4), tint(lump(1.7, 0, 5.6, 0, 1.55, random), '#ffffff', 0.55)]);
+  const cone = (r, h, y) => tint(new THREE.ConeGeometry(r, h, 7, 1, true).translate(0, y, 0), '#ffffff', 0.5);
+  const pine = mergeGeometries([trunk(2), cone(2.1, 3.6, 3), cone(1.6, 3.2, 5), cone(1, 2.8, 7)]);
+  // Plainer versions for the distance: a tenth of the triangles.
+  const far = {
+    oak: tint(lump(3, 0, 4.4, 0, 0.95, random, 0), '#ffffff', 0.45),
+    birch: tint(lump(1.8, 0, 5.4, 0, 1.6, random, 0), '#ffffff', 0.5),
+    pine: tint(new THREE.ConeGeometry(2, 7.4, 5, 1, true).translate(0, 4.7, 0), '#ffffff', 0.45),
+  };
+  return { near: { oak, birch, pine }, far };
+}
+
+function createTrees(track, woods) {
+  const random = createRandom(86);
+  const spots = [];
+  const add = (x, z, size) => {
+    if (!isOpenGround(track, x, z, 3.5)) return;
+    spots.push({ x, z, size, kind: random() < 0.24 ? 'pine' : random() < 0.35 ? 'birch' : 'oak' });
+  };
+  const near = (x, z, limit) => {
+    for (let i = 0; i < track.count; i += 25) if ((track.x[i] - x) ** 2 + (track.z[i] - z) ** 2 < limit * limit) return true;
+    return false;
+  };
+  for (const wood of woods) {
+    const { x0, x1, z0, z1 } = wood.box;
+    for (let x = x0; x < x1; x += 7) {
+      for (let z = z0; z < z1; z += 7) {
+        const px = x + random() * 6;
+        const pz = z + random() * 6;
+        if (!pointInside(wood.shape, px, pz)) continue;
+        // Dense beside the track, thinner where nobody goes.
+        if (!near(px, pz, 95) && random() > 0.2) continue;
+        add(px, pz, 0.95 + random() * 0.75);
+      }
+    }
+  }
+  for (const [x, z] of track.data.trees) add(x, z, 1 + random() * 0.4);
+  for (let i = 0; i < track.count; i += 1) {
+    if (random() > 0.16) continue;
+    const side = random() > 0.5 ? 1 : -1;
+    const out = side * ((side > 0 ? track.leftSide : track.rightSide).wall[i] + 6 + random() * 26);
+    add(track.x[i] + track.tz[i] * out, track.z[i] - track.tx[i] * out, 0.7 + random() * 0.5);
+  }
+
+  const shapes = treeShapes();
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const group = new THREE.Group();
+  const chunks = [];
+  const cells = new Map();
+  for (const spot of spots) {
+    const key = `${spot.kind} ${Math.floor(spot.x / 100)} ${Math.floor(spot.z / 100)}`;
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(spot);
+  }
+  const place = new THREE.Object3D();
+  const colour = new THREE.Color();
+  for (const list of cells.values()) {
+    const mesh = new THREE.InstancedMesh(shapes.near[list[0].kind], material, list.length);
+    list.forEach((spot, i) => {
+      place.position.set(spot.x, track.groundHeight(spot.x, spot.z) - 0.2, spot.z);
+      place.rotation.y = random() * 6.3;
+      place.scale.set(spot.size, spot.size * (0.85 + random() * 0.4), spot.size);
+      place.updateMatrix();
+      mesh.setMatrixAt(i, place.matrix);
+      const tones = spot.kind === 'pine' ? PALETTE.pine : PALETTE.leaf;
+      // Mostly greens, with the odd turning tree.
+      const pick = spot.kind === 'pine' ? Math.floor(random() * 2) : random() < 0.05 ? 4 : Math.floor(random() * 4);
+      mesh.setColorAt(i, colour.set(tones[pick]).offsetHSL(0, 0, (random() - 0.5) * 0.05));
+    });
+    mesh.computeBoundingSphere();
+    const plain = new THREE.InstancedMesh(shapes.far[list[0].kind], material, 0);
+    plain.count = list.length;
+    plain.instanceMatrix = mesh.instanceMatrix;
+    plain.instanceColor = mesh.instanceColor;
+    plain.boundingSphere = mesh.boundingSphere;
+    group.add(mesh, plain);
+    chunks.push({ mesh, plain, centre: mesh.boundingSphere.center, radius: mesh.boundingSphere.radius });
+  }
+  group.userData.count = spots.length;
+  group.userData.update = (eye) => {
+    for (const { mesh, plain, centre, radius } of chunks) {
+      const close = Math.hypot(centre.x - eye.x, centre.z - eye.z) - radius < 45;
+      mesh.visible = close;
+      plain.visible = !close;
+    }
+  };
+  return group;
+}
+
+const HEIGHTS = { house: 6, detached: 6, garage: 2.8, garages: 2.8, shed: 2.6, hut: 2.8, kiosk: 3, roof: 4, hotel: 11, industrial: 7, barn: 6, office: 8, retail: 5, silo: 9 };
+
+function createBuildings(track) {
+  const group = new THREE.Group();
+  const walls = [];
+  const roofs = [];
+  const stands = [];
+  for (const { kind, levels, shape } of track.data.buildings) {
+    if (!shape.every(([x, z]) => isOpenGround(track, x, z, 1.5))) continue;
+    const heights = shape.map(([x, z]) => track.groundHeight(x, z));
+    const low = Math.min(...heights) - 0.5;
+    if (kind === 'grandstand') { stands.push({ shape, low }); continue; }
+    const top = Math.max(...heights) + (levels ? levels * 3 : HEIGHTS[kind] ?? 4.5);
+    // Drawn in the x, -z plane, then stood up.
+    const outline = new THREE.Shape(shape.map(([x, z]) => new THREE.Vector2(x, -z)));
+    const roof = new THREE.ShapeGeometry(outline).rotateX(-Math.PI / 2).translate(0, top, 0);
+    roofs.push(roof);
+    const points = THREE.ShapeUtils.isClockWise(outline.getPoints()) ? [...shape].reverse() : shape;
+    const p = [];
+    const uv = [];
+    points.forEach(([x, z], i) => {
+      const [xb, zb] = points[(i + 1) % points.length];
+      const w = Math.hypot(xb - x, zb - z) / 12;
+      const h = (top - low) / 4;
+      p.push(x, low, z, xb, low, zb, xb, top, zb, x, low, z, xb, top, zb, x, top, z);
+      uv.push(0, 0, w, 0, w, h, 0, 0, w, h, 0, h);
+    });
+    const side = new THREE.BufferGeometry();
+    side.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    side.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    side.computeVertexNormals();
+    walls.push(side);
+  }
+  group.add(new THREE.Mesh(mergeGeometries(walls), new THREE.MeshLambertMaterial({ map: wallTexture() })));
+  group.add(new THREE.Mesh(mergeGeometries(roofs), new THREE.MeshLambertMaterial({ color: '#a5605a', side: THREE.DoubleSide })));
+  group.add(createStands(track, stands));
+  return group;
+}
+
+// Each stand slopes up and away from the road, with a crowd and a roof.
+function createStands(track, stands) {
+  const group = new THREE.Group();
+  const crowd = new THREE.MeshLambertMaterial({ map: crowdTexture(), side: THREE.DoubleSide });
+  const frame = new THREE.MeshLambertMaterial({ color: '#e9e2ea', side: THREE.DoubleSide });
+  const cover = new THREE.MeshLambertMaterial({ color: '#3a4fae', side: THREE.DoubleSide });
+  const parts = new Map([[crowd, []], [frame, []], [cover, []]]);
+  const quad = (a, b, c, d, material, u = 1, v = 1) => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, u, 0, u, v, 0, 0, u, v, 0, v], 2));
+    geometry.computeVertexNormals();
+    parts.get(material).push(geometry);
+  };
+  const build = (start, along, back, length, depth, low) => {
+    const at = (a, b, y) => [start[0] + along[0] * a + back[0] * b, low + y, start[1] + along[1] * a + back[1] * b];
+    const tall = Math.min(8, 2 + depth * 0.55);
+    quad(at(0, 0, 1.4), at(length, 0, 1.4), at(length, depth, tall), at(0, depth, tall), crowd, length / 9, 1);
+    quad(at(0, 0, -1), at(length, 0, -1), at(length, 0, 1.4), at(0, 0, 1.4), frame);
+    quad(at(0, depth, -1), at(length, depth, -1), at(length, depth, tall + 3.2), at(0, depth, tall + 3.2), frame);
+    quad(at(0, -1, tall + 3.6), at(length, -1, tall + 3.6), at(length, depth + 0.4, tall + 3.1), at(0, depth + 0.4, tall + 3.1), cover);
+    for (const a of [0, length]) quad(at(a, 0, -1), at(a, depth, -1), at(a, depth, tall), at(a, 0, 1.4), frame);
+  };
+  for (const { shape, low } of stands) {
+    let front = null;
+    shape.forEach((p, i) => {
+      const q = shape[(i + 1) % shape.length];
+      const size = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (size < 8) return;
+      const spot = track.locate((p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
+      const away = spot ? Math.abs(spot.offset) : 60;
+      const score = size - away * 1.5;
+      if (!front || score > front.score) front = { p, q, size, score };
+    });
+    if (!front) continue;
+    const { p, q, size } = front;
+    const along = [(q[0] - p[0]) / size, (q[1] - p[1]) / size];
+    const middle = shape.reduce((sum, s) => [sum[0] + s[0] / shape.length, sum[1] + s[1] / shape.length], [0, 0]);
+    let back = [along[1], -along[0]];
+    if ((middle[0] - p[0]) * back[0] + (middle[1] - p[1]) * back[1] < 0) back = back.map((v) => -v);
+    const depth = Math.max(...shape.map((s) => (s[0] - p[0]) * back[0] + (s[1] - p[1]) * back[1]));
+    build(p, along, back, size, clamp(depth, 4, 16), low + 0.5);
+  }
+  // Extra stands on the outside of the main straight.
+  for (const [s, side, length] of [[3780, 1, 46], [3835, 1, 46], [20, 1, 50]]) {
+    const i = track.at(Math.round(s / track.step));
+    const out = (side > 0 ? track.leftSide : track.rightSide).wall[i] + 5;
+    const f = [track.tx[i], track.tz[i]];
+    const away = [track.tz[i] * side, -track.tx[i] * side];
+    const start = [track.x[i] + away[0] * out, track.z[i] + away[1] * out];
+    if (!isOpenGround(track, start[0] + f[0] * length, start[1] + f[1] * length, 1)) continue;
+    build(start, f, away, length, 10, track.groundHeight(...start));
+  }
+  for (const [material, list] of parts) group.add(new THREE.Mesh(mergeGeometries(list), material));
+  return group;
+}
+
+export function createScenery(track, ground) {
+  const woods = track.data.woods.map((shape) => ({ shape, box: boundsOf(shape) }));
+  const group = new THREE.Group();
+  const trees = createTrees(track, woods);
+  group.add(createLand(track, woods, ground), trees, createBuildings(track));
+  group.userData.trees = trees.userData.count;
+  group.userData.update = trees.userData.update;
+  return group;
+}

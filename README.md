@@ -8,7 +8,17 @@ An arcade racing game for desktop browsers. Pick a real circuit, pick a classic
 - Cars inspired by the racers of the era
 - An 80s look and soundtrack
 
-The game is at the very start of development, so there is nothing to race yet.
+So far you can drive one car around Brands Hatch against the clock. Opponents
+come next.
+
+| | Keyboard | Gamepad |
+| --- | --- | --- |
+| Accelerate, brake | Up, Down or W, S | Triggers |
+| Steer | Left, Right or A, D | Left stick |
+| Drift | Tap Space while turning | A |
+| Change camera | C | Y |
+| Back on track | R | B |
+| Pause | Esc | Start |
 
 ## Running it
 
@@ -21,3 +31,5 @@ npm run dev
 
 Then open http://localhost:8686. `npm test` checks the game's logic, and
 `npm run build` makes the version to put online, in `dist/`.
+
+The track is built from open data. See [CREDITS.md](CREDITS.md).

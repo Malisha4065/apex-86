@@ -1,0 +1,49 @@
+import * as THREE from 'three';
+import { PALETTE, SUN } from './palette.js';
+
+export function createSky() {
+  const material = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      top: { value: new THREE.Color(PALETTE.skyTop) },
+      mid: { value: new THREE.Color(PALETTE.skyMid) },
+      low: { value: new THREE.Color(PALETTE.horizon) },
+      sunColour: { value: new THREE.Color(PALETTE.sun) },
+      sun: { value: new THREE.Vector3(...SUN).normalize() },
+    },
+    vertexShader: 'varying vec3 dir; void main() { dir = position; gl_Position = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); gl_Position.z = gl_Position.w * 0.99999; }',
+    fragmentShader: /* glsl */ `
+      varying vec3 dir;
+      uniform vec3 top, mid, low, sunColour, sun;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y);
+      }
+      void main() {
+        vec3 d = normalize(dir);
+        float h = max(d.y, 0.0);
+        vec3 c = mix(low, mid, smoothstep(0.0, 0.2, h));
+        c = mix(c, top, smoothstep(0.12, 0.62, h));
+        float near = max(dot(d, sun), 0.0);
+        c += sunColour * (pow(near, 6.0) * 0.22 + pow(near, 60.0) * 0.35);
+        // Long, flat evening clouds, lit from the sun's side.
+        vec2 p = d.xz / (h + 0.12);
+        float n = noise(p * vec2(0.9, 2.6)) * 0.6 + noise(p * vec2(2.3, 6.2)) * 0.3 + noise(p * vec2(6.0, 15.0)) * 0.1;
+        float cloud = smoothstep(0.52, 0.72, n) * smoothstep(0.02, 0.14, h) * (1.0 - smoothstep(0.5, 0.85, h));
+        c = mix(c, mix(vec3(0.95, 0.56, 0.55), sunColour, 0.35 + 0.65 * pow(near, 2.0)), cloud * 0.72);
+        c = mix(c, sunColour * 1.6, smoothstep(0.9975, 0.9984, near));
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 20), material);
+  // Drawn after the land, at the very back, so hidden sky costs nothing.
+  sky.renderOrder = 10;
+  sky.frustumCulled = false;
+  return sky;
+}
