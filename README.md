@@ -20,6 +20,7 @@ trial. You start last.
 | Change camera | C | Y |
 | Back on track | R | B |
 | Pause | Esc | Start |
+| Sound on or off | M | |
 
 ## Running it
 
@@ -33,4 +34,4 @@ npm run dev
 Then open http://localhost:8686. `npm test` checks the game's logic, and
 `npm run build` makes the version to put online, in `dist/`.
 
-The track is built from open data. See [CREDITS.md](CREDITS.md).
+The track is built from open data, and the music is free to share. See [CREDITS.md](CREDITS.md).

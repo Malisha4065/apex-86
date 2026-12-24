@@ -64,6 +64,10 @@ legend { float: left; margin-right: 8px; font-weight: 700; }
 #level span { display: block; padding: 5px 16px; background: rgb(28 36 102 / .85); transform: skewX(-9deg); cursor: pointer; font-weight: 700; }
 #level input:checked + span { background: var(--cream); color: var(--navy); }
 #level input:focus-visible + span { outline: 3px solid var(--teal); outline-offset: 2px; }
+.volumes { display: flex; flex-wrap: wrap; gap: 10px 26px; font-weight: 700; }
+.volumes label { display: flex; align-items: center; gap: 10px; }
+.volumes input { width: 130px; accent-color: var(--pink); cursor: pointer; }
+.volumes input:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
 #results { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; background: rgb(20 14 48 / .66); }
 table { border-collapse: separate; border-spacing: 0 4px; font-variant-numeric: tabular-nums; }
 th { text-align: left; padding: 0 20px; font-size: .85rem; }

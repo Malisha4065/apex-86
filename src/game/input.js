@@ -5,7 +5,7 @@ import { approach, clamp } from '../engine/maths.js';
 const KEYS = {
   ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'drift',
 };
-const TAPS = { KeyR: 'reset', KeyC: 'camera', Escape: 'pause', KeyP: 'pause', Enter: 'start' };
+const TAPS = { KeyR: 'reset', KeyC: 'camera', Escape: 'pause', KeyP: 'pause', Enter: 'start', KeyM: 'mute' };
 const PAD_TAPS = { 1: 'reset', 3: 'camera', 9: 'pause', 0: 'start' };
 
 // `driving` says whether the keys belong to the car or to the menus.

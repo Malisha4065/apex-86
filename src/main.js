@@ -17,15 +17,26 @@ import { createHud } from './game/hud.js';
 import { createInput } from './game/input.js';
 import { LIVERIES } from './race/liveries.js';
 import { FIELD, LEVELS, YOU, createRace } from './race/race.js';
+import { createSound } from './audio/sound.js';
 import { createResolution } from './engine/resolution.js';
 
 const canvas = document.getElementById('view');
 const BEST = 'apex-86.best.brands-hatch';
 const LEVEL = 'apex-86.level';
+const VOLUME = 'apex-86.volume';
 const store = {
   read() { try { return Number(localStorage.getItem(BEST)) || null; } catch { return null; } },
   write(v) { try { localStorage.setItem(BEST, String(v)); } catch { /* private window: the best lap just isn't kept */ } },
   level() { try { const v = localStorage.getItem(LEVEL); return v in LEVELS ? v : null; } catch { return null; } },
+  volumes() {
+    const usual = { music: 0.7, effects: 0.8 };
+    try {
+      const kept = JSON.parse(localStorage.getItem(VOLUME)) ?? {};
+      for (const name of Object.keys(usual)) if (kept[name] >= 0 && kept[name] <= 1) usual[name] = kept[name];
+    } catch { /* same */ }
+    return usual;
+  },
+  keepVolumes(v) { try { localStorage.setItem(VOLUME, JSON.stringify(v)); } catch { /* same */ } },
   keepLevel(v) { try { localStorage.setItem(LEVEL, v); } catch { /* same */ } },
 };
 
@@ -73,6 +84,8 @@ function start() {
   const effects = createEffects(scene, camera, track);
   const chase = createChase(camera);
   const hud = createHud(track);
+  const volumes = store.volumes();
+  const sound = createSound(volumes);
 
   const RACE_LAPS = 3;
   const STILL = { steer: 0, throttle: 0, brake: 0, handbrake: false };
@@ -96,6 +109,7 @@ function start() {
     visual.reset();
     effects.reset();
     hud.hush();
+    sound.newRace();
     placed = { now: race.player.place, since: 0, told: race.player.place };
     wrongWay = 0;
     snap = true;
@@ -103,7 +117,7 @@ function start() {
   function drive(withRivals = versus) {
     versus = withRivals;
     if (versus) newRace({ laps: RACE_LAPS });
-    else { newRace({ laps: Infinity, field: [], rolling: true }); hud.say('GO!', clock, 1.4, 'good'); }
+    else { newRace({ laps: Infinity, field: [], rolling: true }); hud.say('GO!', clock, 1.4, 'good'); sound.go(); }
     show('drive');
     document.activeElement?.blur();
   }
@@ -128,6 +142,7 @@ function start() {
     else if (tap === 'pause') { if (screen === 'drive') pause(); else if (screen === 'pause') resume(); }
     else if (tap === 'camera' && screen === 'drive') { hud.say(chase.next(), clock, 0.8); snap = true; }
     else if (tap === 'reset' && screen === 'drive') backOnTrack();
+    else if (tap === 'mute') hud.say(sound.mute() ? 'SOUND OFF' : 'SOUND ON', clock, 0.9);
   }, () => screen === 'drive');
   const click = (id, action) => { document.getElementById(id).onclick = action; };
   click('drive', () => drive(true));
@@ -141,7 +156,20 @@ function start() {
     choice.checked = choice.value === level;
     choice.onchange = () => { level = choice.value; store.keepLevel(level); };
   }
-  document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'drive') pause(); });
+  for (const slider of document.querySelectorAll('[data-volume]')) {
+    const which = slider.dataset.volume;
+    slider.value = volumes[which] * 100;
+    slider.oninput = () => {
+      sound.setVolume(which, slider.value / 100);
+      for (const twin of document.querySelectorAll(`[data-volume="${which}"]`)) twin.value = slider.value;
+    };
+    slider.onchange = () => { store.keepVolumes(volumes); if (which === 'effects') sound.ui('select'); };
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'drive') pause(); sound.sleep(document.hidden); });
+  // Browsers keep a page silent until the first key press or click.
+  for (const name of ['pointerdown', 'keydown']) addEventListener(name, sound.wake, true);
+  document.addEventListener('click', ({ target }) => { if (target.closest('button')) sound.ui('click'); });
+  document.addEventListener('change', ({ target }) => { if (target.type === 'radio') sound.ui('select'); });
 
   function step(dt, forced) {
     if (screen === 'pause') return;
@@ -154,16 +182,18 @@ function start() {
     visual.update(car, me.input, dt);
     effects.update(car, me.input, dt);
     if (!driving) return;
+    sound.knock(car);
 
-    if (race.started && versus) hud.say('GO!', clock, 1.2, 'good');
+    if (race.started && versus) { hud.say('GO!', clock, 1.2, 'good'); sound.go(); }
     if (me.lapped) {
-      if (laps.isBest) store.write(laps.best);
+      if (laps.isBest) { store.write(laps.best); sound.ui('confirm'); }
       if (versus && laps.lap === race.laps) hud.say('FINAL LAP', clock, 2.4, 'good');
       else if (!versus || laps.isBest) hud.say(laps.isBest ? 'BEST LAP!' : 'LAP DONE', clock, 2.4, laps.isBest ? 'good' : '');
     }
     if (me.justFinished) {
       hud.hush();
       show('results');
+      if (me.place <= 3) sound.cheer();
       refresh = 0;
       document.getElementById('again').focus();
       return;
@@ -204,6 +234,7 @@ function start() {
     if (screen === 'drive' || screen === 'pause') { hud.update(car, laps, clock, race); hud.lights(race.lights); }
     if (screen === 'results' && (refresh -= dt) <= 0) { refresh = 0.5; hud.results(race); }
     renderer.render(scene, camera);
+    sound.update({ screen, race, camera }, dt);
   }
 
   const resolution = createResolution(renderer, camera);
@@ -223,7 +254,7 @@ function start() {
   if (import.meta.env.DEV) {
     // For testing in the console: apex.run(10) drives ten seconds at once.
     window.apex = {
-      track, renderer, camera, scene, resolution, drive, pause, toTitle,
+      track, renderer, camera, scene, resolution, sound, drive, pause, toTitle,
       get race() { return race; }, get car() { return race.player.car; }, get laps() { return race.player.laps; }, get screen() { return screen; },
       run(seconds, controls) {
         const auto = createAutopilot(track);

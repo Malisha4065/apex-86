@@ -12,7 +12,7 @@ const url = process.env.URL_TO_TEST ?? 'http://localhost:8686/';
 const profile = mkdtempSync(join(tmpdir(), 'apex-playtest-'));
 const chrome = spawn(process.env.CHROME ?? 'google-chrome', [
   '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--window-size=1920,993',
-  '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=gl', 'about:blank',
+  '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=gl', 'about:blank',
 ], { stdio: ['ignore', 'ignore', 'pipe'] });
 const closed = new Promise((done) => { chrome.on('exit', done); });
 
@@ -84,9 +84,10 @@ try {
       graphics: gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),
       size: [apex.renderer.domElement.width, apex.renderer.domElement.height].join(' x '), resolution: apex.resolution.scale,
       fps: Math.round(1000 * gaps.length / gaps.reduce((a, b) => a + b)), slowest1in20: Math.round(sorted[Math.floor(sorted.length * 0.95)]) + ' ms',
-      metres: Math.round(car.spot.s), topSpeed: Math.round(top * 3.6), hits, offRoadFrames: off, place: apex.race.player.place, raceTime: Math.round(apex.race.clock), contacts: apex.race.contacts, laps: apex.laps.finished, best: apex.laps.best,
+      metres: Math.round(car.spot.s), topSpeed: Math.round(top * 3.6), hits, offRoadFrames: off, place: apex.race.player.place, raceTime: Math.round(apex.race.clock), contacts: apex.race.contacts, sound: JSON.stringify(apex.sound.state), laps: apex.laps.finished, best: apex.laps.best,
     };`);
   await shoot('driving');
+  if (!JSON.parse(report.sound).heard) errors.push('No music is playing');
   console.log(report);
   console.log(errors.length ? `Problems:\n${[...new Set(errors)].join('\n')}` : 'No errors or warnings.');
   ok = !errors.length;

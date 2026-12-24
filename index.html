@@ -42,6 +42,10 @@
         <label><input type="radio" name="level" value="normal" /><span>Normal</span></label>
         <label><input type="radio" name="level" value="hard" /><span>Hard</span></label>
       </fieldset>
+      <div class="volumes">
+        <label>Music <input type="range" min="0" max="100" data-volume="music" /></label>
+        <label>Effects <input type="range" min="0" max="100" data-volume="effects" /></label>
+      </div>
       <ul class="keys">
         <li><kbd>↑</kbd><kbd>↓</kbd> Accelerate, brake</li>
         <li><kbd>←</kbd><kbd>→</kbd> Steer</li>
@@ -49,6 +53,7 @@
         <li><kbd>C</kbd> Camera</li>
         <li><kbd>R</kbd> Back on track</li>
         <li><kbd>Esc</kbd> Pause</li>
+        <li><kbd>M</kbd> Sound on or off</li>
       </ul>
       <p class="pad">Gamepad: triggers and left stick, A to drift, Y camera, B back on track</p>
       <p class="credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors. <a href="https://github.com/Malisha4065/apex-86/blob/main/CREDITS.md" target="_blank" rel="noreferrer">All credits</a></p>
@@ -59,6 +64,10 @@
       <button id="resume" type="button">Carry on</button>
       <button id="restart" type="button" class="quiet">Restart from the grid</button>
       <button id="quit" type="button" class="quiet">Title screen</button>
+      <div class="volumes">
+        <label>Music <input type="range" min="0" max="100" data-volume="music" /></label>
+        <label>Effects <input type="range" min="0" max="100" data-volume="effects" /></label>
+      </div>
     </section>
 
     <section id="results">
