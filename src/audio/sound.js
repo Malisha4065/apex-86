@@ -181,11 +181,6 @@ export function createSound(volumes) {
     mine.boost += ((throttle > 0.3 ? throttle * clamp((revs - 0.3) / 0.4, 0, 1) : 0) - mine.boost) * ease(throttle > 0.3 ? 2.6 : 9, dt);
     if (throttle < 0.2 && last.throttle >= 0.2 && mine.boost > 0.45) shot(kit.blow, 0.5 * mine.boost);
     if (car.gear > last.gear && mine.boost > 0.4) shot(kit.blow, 0.2 * mine.boost, 1.35);
-    // Pops from the exhaust on a closed throttle at high revs.
-    if (throttle < 0.1 && revs > 0.55 && ctx.currentTime - lastCrackle > 0.07 && Math.random() < dt * 9) {
-      lastCrackle = ctx.currentTime;
-      shot(kit.bump[Math.floor(Math.random() * 3)], 0.12 + Math.random() * 0.12, 1.5 + Math.random());
-    }
     last.throttle = throttle;
     last.gear = car.gear;
     mine.engine.set(revs, car.shifting ? 0.1 : throttle, (car.shifting ? 0.3 : 0.42 + 0.42 * throttle) * (0.75 + 0.25 * revs));
@@ -259,6 +254,12 @@ export function createSound(volumes) {
       const pan = car.landed ? 0 : clamp(-(car.hit ? car.hitSide : car.bumpSide) * 0.5, -0.5, 0.5);
       if (force > 6) shot(kit.crash[pick], clamp(force / 20, 0.3, 0.9), 0.85 + Math.random() * 0.3, pan);
       else shot(kit.bump[pick], clamp(force / 9, 0.15, 0.6), 0.8 + Math.random() * 0.4, pan);
+    },
+    // The exhaust spitting fire.
+    pop() {
+      if (!ready() || ctx.currentTime - lastCrackle < 0.07) return;
+      lastCrackle = ctx.currentTime;
+      shot(kit.bump[Math.floor(Math.random() * 3)], 0.14 + Math.random() * 0.12, 1.5 + Math.random());
     },
     go() { tone(880, 0.6, 0.2); },
     cheer() { [523, 659, 784, 1047].forEach((hz, i) => tone(hz, 0.26 + (i === 3 ? 0.3 : 0), 0.13, 'sawtooth', i * 0.09)); },

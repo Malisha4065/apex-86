@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CABIN, createCabin } from '../src/car/model.js';
+import { createParts, CABIN, createCabin } from '../src/car/kessler.js';
 
 test('the roof meets the panels below it all the way round', () => {
   const { roof } = CABIN;
@@ -17,4 +17,16 @@ test('the roof meets the panels below it all the way round', () => {
   }
   assert.ok(edges > 20);
   assert.ok(highest > 0.02, 'the roof is still domed');
+});
+
+test('every part of the car is well formed, and the distant version is light', () => {
+  const count = (fine) => Object.entries(createParts(fine)).filter(([, g]) => g).reduce((sum, [name, g]) => {
+    for (const key of ['position', 'normal']) assert.ok(g.getAttribute(key).array.every(Number.isFinite), `${name} has a broken ${key}`);
+    g.computeBoundingBox();
+    const { min, max } = g.boundingBox;
+    assert.ok(max.x < 1.05 && min.x > -1.05 && max.z < 2.4 && min.z > -2.4 && max.y < 1.45, `${name} sticks out of the car`);
+    return sum + (g.index ? g.index.count : g.getAttribute('position').count) / 3 * (['tyre', 'rim', 'disc', 'caliper'].includes(name) ? 4 : 1);
+  }, 0);
+  assert.ok(count(true) < 40000);
+  assert.ok(count(false) < 6000);
 });

@@ -189,6 +189,10 @@ export function createEffects(scene, camera, track) {
   const sparks = createSparks();
   const skids = createSkids(track);
   const streaks = createSpeedLines();
+  // Smoke is drawn over the cars' windows, which are see-through too.
+  puffs.points.renderOrder = 2;
+  sparks.lines.renderOrder = 2;
+  streaks.lines.renderOrder = 4;
   scene.add(puffs.points, sparks.lines, skids.mesh);
   camera.add(streaks.lines);
   const owing = new WeakMap();

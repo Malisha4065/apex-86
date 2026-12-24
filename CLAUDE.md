@@ -86,8 +86,10 @@ Labels are Feature, Improvement and Bug. Epic is only for the five above.
   the track and how high the ground is. Everything uses its ground height, so
   the car and the scenery always agree.
 - `src/car/`: `physics.js` is the handling, with its numbers at the top.
-  `model.js` builds the car, `visual.js` moves the body, `effects.js` is smoke,
-  sparks and skids. `autopilot.js` drives for the tests and `apex.run`.
+  `kessler.js` is the shape of the Kessler K3, made with the building blocks in
+  `shapes.js`; `livery.js` paints it and `model.js` puts it together. Each car
+  has a detailed version for nearby cars and a simple one for the rest.
+  `visual.js` moves the body, `effects.js` is smoke, sparks and skids. `autopilot.js` drives for the tests and `apex.run`.
 - `src/race/`: `race.js` is the rules, the drivers and the difficulty levels,
   `driver.js` how an opponent thinks, `pace.js` how fast each corner can be
   taken, `contact.js` cars touching, `liveries.js` the paint.

@@ -9,7 +9,7 @@ import { createCarVisual } from './car/visual.js';
 import { createEffects } from './car/effects.js';
 import { createCircuit } from './world/circuit.js';
 import { createScenery } from './world/scenery.js';
-import { createSky } from './world/sky.js';
+import { createSky, createSurroundings } from './world/sky.js';
 import { PALETTE, SUN } from './world/palette.js';
 import { groundTexture } from './world/textures.js';
 import { createChase } from './game/camera.js';
@@ -55,7 +55,7 @@ function start() {
   // The car's paint reflects the same evening sky.
   const sky = createSky();
   const skyScene = new THREE.Scene();
-  skyScene.add(createSky());
+  skyScene.add(createSky(), createSurroundings());
   const environment = new THREE.PMREMGenerator(renderer).fromScene(skyScene, 0.02).texture;
   scene.add(sky);
 
@@ -179,10 +179,11 @@ function start() {
     const driving = screen === 'drive';
     const controls = driving ? forced ?? input.read(car.speed, dt) : STILL;
     race.update(controls, dt, driving ? null : SHOW);
-    visual.update(car, me.input, dt);
+    const popped = visual.update(car, me.input, dt);
     effects.update(car, me.input, dt);
     if (!driving) return;
     sound.knock(car);
+    if (popped) sound.pop();
 
     if (race.started && versus) { hud.say('GO!', clock, 1.2, 'good'); sound.go(); }
     if (me.lapped) {
@@ -225,7 +226,7 @@ function start() {
       }
       effects.frame(car, dt, screen === 'drive');
     }
-    if (fleet.group.visible) fleet.sync();
+    if (fleet.group.visible) fleet.sync(camera);
     circuit.userData.setLights(race.lights);
     sun.target.position.set(car.x, car.y, car.z);
     sun.position.copy(sun.target.position).addScaledVector(sunDirection, 30);

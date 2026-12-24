@@ -47,3 +47,14 @@ export function createSky() {
   sky.frustumCulled = false;
   return sky;
 }
+
+// Rough land for the cars' paint to reflect: tarmac underneath, then grass and
+// a dark line of trees along the horizon.
+export function createSurroundings() {
+  const group = new THREE.Group();
+  const flat = (geometry, colour) => group.add(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: colour, side: THREE.DoubleSide, fog: false })));
+  flat(new THREE.CircleGeometry(5.5, 32).rotateX(-Math.PI / 2).translate(0, -1, 0), '#5a5262');
+  flat(new THREE.RingGeometry(5.5, 9, 40).rotateX(-Math.PI / 2).translate(0, -1, 0), '#66753f');
+  flat(new THREE.CylinderGeometry(8.9, 8.9, 1.5, 40, 1, true).translate(0, -0.45, 0), '#46573f');
+  return group;
+}
