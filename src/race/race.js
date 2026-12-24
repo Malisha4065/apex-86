@@ -1,5 +1,6 @@
 // The race: grid, start lights, running order, slipstream and finish. No
 // graphics here, so whole races can be run in the tests.
+import { CARS } from '../car/cars.js';
 import { createCar, placeCar, stepCar } from '../car/physics.js';
 import { clamp, createRandom } from '../engine/maths.js';
 import { createLaps } from '../game/laps.js';
@@ -10,17 +11,17 @@ import { createPace } from './pace.js';
 const LIGHT_GAP = 0.75;
 const HOLD = { throttle: 0, brake: 0, steer: 0, handbrake: false };
 
-// Quickest first. Made-up drivers, each with a style.
+// Quickest first. Made-up drivers, each with a style and a car of their own.
 export const FIELD = [
-  { name: 'Rita Falcone', short: 'FAL', number: '1', skill: 1.0, bold: 0.75, nerve: 0.9 },
-  { name: 'Sven Holt', short: 'HOL', number: '7', skill: 0.985, bold: 0.45, nerve: 0.95 },
-  { name: 'Dex Marlowe', short: 'MAR', number: '22', skill: 0.97, bold: 1, nerve: 0.45 },
-  { name: 'Kenji Mori', short: 'MOR', number: '34', skill: 0.955, bold: 0.6, nerve: 0.8 },
-  { name: 'Bea Thorne', short: 'THO', number: '11', skill: 0.94, bold: 0.85, nerve: 0.65 },
-  { name: 'Lou Castell', short: 'CAS', number: '58', skill: 0.928, bold: 0.3, nerve: 0.75 },
-  { name: 'Mika Ranta', short: 'RAN', number: '40', skill: 0.915, bold: 0.9, nerve: 0.4 },
-  { name: 'Tomas Vidal', short: 'VID', number: '15', skill: 0.9, bold: 0.5, nerve: 0.6 },
-  { name: 'Gus Pellew', short: 'PEL', number: '63', skill: 0.885, bold: 0.35, nerve: 0.5 },
+  { name: 'Rita Falcone', short: 'FAL', number: '1', car: 'kessler-k3', skill: 1.0, bold: 0.75, nerve: 0.9 },
+  { name: 'Sven Holt', short: 'HOL', number: '7', car: 'kessler-k3', skill: 0.985, bold: 0.45, nerve: 0.95 },
+  { name: 'Dex Marlowe', short: 'MAR', number: '22', car: 'kessler-k3', skill: 0.97, bold: 1, nerve: 0.45 },
+  { name: 'Kenji Mori', short: 'MOR', number: '34', car: 'kessler-k3', skill: 0.955, bold: 0.6, nerve: 0.8 },
+  { name: 'Bea Thorne', short: 'THO', number: '11', car: 'kessler-k3', skill: 0.94, bold: 0.85, nerve: 0.65 },
+  { name: 'Lou Castell', short: 'CAS', number: '58', car: 'kessler-k3', skill: 0.928, bold: 0.3, nerve: 0.75 },
+  { name: 'Mika Ranta', short: 'RAN', number: '40', car: 'kessler-k3', skill: 0.915, bold: 0.9, nerve: 0.4 },
+  { name: 'Tomas Vidal', short: 'VID', number: '15', car: 'kessler-k3', skill: 0.9, bold: 0.5, nerve: 0.6 },
+  { name: 'Gus Pellew', short: 'PEL', number: '63', car: 'kessler-k3', skill: 0.885, bold: 0.35, nerve: 0.5 },
 ];
 // How hard the others drive. Their cars are always the same as yours.
 export const LEVELS = { easy: 0.895, normal: 0.945, hard: 1 };
@@ -29,15 +30,15 @@ export const YOU = { name: 'You', short: 'YOU', number: '86', player: true };
 export const gridSpot = (track, place) => ({ s: track.length - 8.6 - place * 8, offset: place % 2 ? -2.4 : 2.4 });
 
 const paces = new WeakMap();
-export function createRace(track, { laps = 3, best = null, seed = 1, field = FIELD, level = 'normal', rolling = false } = {}) {
+export function createRace(track, { laps = 3, best = null, seed = 1, field = FIELD, level = 'normal', rolling = false, car: yours = 'kessler-k3' } = {}) {
   if (!paces.has(track)) paces.set(track, createPace(track));
   const pace = paces.get(track);
   const random = createRandom(seed);
   // Shuffle the grid slightly, so no two races start the same. You start last.
   const grid = field.map((who) => ({ who, at: who.skill + (random() - 0.5) * 0.035 })).sort((a, b) => b.at - a.at).map((g) => g.who);
-  const entries = [...grid, YOU].map((who, place) => {
+  const entries = [...grid, { ...YOU, car: yours }].map((who, place) => {
     const { s, offset } = gridSpot(track, place);
-    const car = createCar(track, s, offset);
+    const car = createCar(track, s, offset, CARS[who.car]);
     return {
       who, car, player: Boolean(who.player), grid: place + 1, place: place + 1, input: HOLD,
       laps: createLaps(track.length, car.spot.s, who.player ? best : null),

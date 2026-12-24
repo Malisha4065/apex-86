@@ -61,14 +61,15 @@ export function createChase(camera) {
     camera.updateProjectionMatrix();
   }
 
-  // Slow circling view behind the title screen.
-  function showOff(car, dt) {
+  // Slow circling view behind the menus. `aside` moves the car to the right of
+  // the picture, in metres, so a panel on the left doesn't cover it.
+  function showOff(car, dt, aside = 0) {
     orbit += dt * 0.16;
     const a = car.heading + 2.5 + Math.sin(orbit) * 1.1;
     const x = car.x + Math.sin(a) * 6.4;
     const z = car.z + Math.cos(a) * 6.4;
     camera.position.set(x, Math.max(car.track.groundHeight(x, z) + 0.7, car.y + 1.25 + Math.sin(orbit * 1.7) * 0.4), z);
-    target.set(car.x, car.y + 0.75, car.z);
+    target.set(car.x - Math.cos(a) * aside, car.y + 0.75, car.z + Math.sin(a) * aside);
     camera.lookAt(target);
     camera.fov = 48;
     camera.updateProjectionMatrix();

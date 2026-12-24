@@ -1,9 +1,11 @@
 import { clamp } from '../engine/maths.js';
 import { formatTime } from './laps.js';
+import { drawOutline, fitMap } from './map.js';
 
 const $ = (id) => document.getElementById(id);
 
-export function createHud(track) {
+export function createHud() {
+  let track;
   const shown = new Map();
   const set = (id, text) => { if (shown.get(id) !== text) { shown.set(id, text); $(id).textContent = text; } };
   const lights = $('revs');
@@ -18,30 +20,19 @@ export function createHud(track) {
   let corner = null;
   let mapped = -1;
 
-  // The circuit map, drawn once; the car is a dot on top.
+  // The circuit map, with the cars as dots on top.
   const map = $('map');
   const size = 180;
   const ratio = Math.min(devicePixelRatio || 1, 2);
   map.width = map.height = size * ratio;
   const ctx = map.getContext('2d');
-  const xs = [Math.min(...track.x), Math.max(...track.x)];
-  const zs = [Math.min(...track.z), Math.max(...track.z)];
-  const scale = (size - 24) / Math.max(xs[1] - xs[0], zs[1] - zs[0]);
-  const at = (x, z) => [size / 2 + (x - (xs[0] + xs[1]) / 2) * scale, size / 2 + (z - (zs[0] + zs[1]) / 2) * scale];
-  const outline = new Path2D();
-  for (let i = 0; i < track.count; i += 4) outline.lineTo(...at(track.x[i], track.z[i]));
-  outline.closePath();
+  let at;
+  let outline;
 
   function drawMap(car, others) {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, size, size);
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(20,14,48,.75)';
-    ctx.lineWidth = 9;
-    ctx.stroke(outline);
-    ctx.strokeStyle = '#fff4de';
-    ctx.lineWidth = 3.5;
-    ctx.stroke(outline);
+    drawOutline(ctx, outline, 3.5);
     const [sx, sy] = at(track.x[0], track.z[0]);
     ctx.fillStyle = '#18c7c0';
     ctx.fillRect(sx - 2, sy - 7, 4, 14);
@@ -97,6 +88,11 @@ export function createHud(track) {
 
   return {
     ordinal,
+    setTrack(next) {
+      track = next;
+      corner = null;
+      ({ at, outline } = fitMap(Array.from({ length: Math.ceil(track.count / 4) }, (_, i) => [track.x[i * 4], track.z[i * 4]]), size, 12));
+    },
     lights(count) {
       if (shown.get('lights') === count) return;
       shown.set('lights', count);

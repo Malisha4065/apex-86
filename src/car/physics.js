@@ -24,8 +24,9 @@ const GRAVITY = 15; // stronger than real, so jumps stay short
 
 const bite = (v) => { const t = clamp(v, -1, 1); return 1.5 * t - 0.5 * t * t * t; };
 
-export function createCar(track, s = 0, offset = 0) {
-  const car = { track, spot: {}, setup: HANDLING };
+// `make` is one of the CARS in cars.js.
+export function createCar(track, s = 0, offset = 0, make = {}) {
+  const car = { track, spot: {}, setup: make.handling ?? HANDLING, size: make.size };
   placeCar(car, s, offset);
   return car;
 }

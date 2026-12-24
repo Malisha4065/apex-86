@@ -3,13 +3,12 @@
 // a simple version for cars far away.
 import * as THREE from 'three';
 import { clamp, lerp, smoothstep } from '../engine/maths.js';
+import { CARS } from './cars.js';
 import { TALL, WIDE, sheet } from './livery.js';
 import { ball, barrel, box, faceAway, merge, ringAt, roundedOutline, skin, smooth, tint, trim, tube, wrap } from './shapes.js';
 
 export const BADGES = { maker: 'KESSLER', model: 'K3 TURBO', badge: 'K3' };
-export const AXLE = 1.28;
-export const TRACK_WIDTH = 0.74;
-export const WHEEL = 0.315;
+const { axle: AXLE, wheel: WHEEL } = CARS['kessler-k3'].size;
 const ARCH = 0.372;
 const BACK = -2.13;
 const FRONT = 2.13;

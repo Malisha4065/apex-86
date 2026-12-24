@@ -10,7 +10,9 @@ An arcade racing game for desktop browsers. Pick a real circuit, pick a classic
 
 So far there is one circuit, Brands Hatch, and one car, the Kessler K3. Race
 nine opponents over three laps on easy, normal or hard, or drive alone in time
-trial. You start last.
+trial. You start last. Choose **Car and circuit** on the title screen to change
+either one. Your choice is remembered, and so is your best lap for each car on
+each circuit.
 
 | | Keyboard | Gamepad |
 | --- | --- | --- |
@@ -18,6 +20,7 @@ trial. You start last.
 | Steer | Left, Right or A, D | Left stick |
 | Drift | Tap Space while turning | A |
 | Change camera | C | Y |
+| Car and circuit (title screen) | C | Y |
 | Back on track | R | B |
 | Pause | Esc | Start |
 | Sound on or off | M | |

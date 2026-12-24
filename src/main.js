@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import brandsHatch from './tracks/brands-hatch.json';
+import { CIRCUITS } from './tracks/circuits.js';
 import { createTrack } from './tracks/track.js';
 import { createStepper } from './engine/loop.js';
 import { placeCar } from './car/physics.js';
+import { CARS } from './car/cars.js';
 import { createAutopilot } from './car/autopilot.js';
 import { createCarModel, createFleet } from './car/model.js';
 import { createCarVisual } from './car/visual.js';
@@ -13,34 +14,25 @@ import { createSky, createSurroundings } from './world/sky.js';
 import { PALETTE, SUN } from './world/palette.js';
 import { groundTexture } from './world/textures.js';
 import { createChase } from './game/camera.js';
+import { createChooser } from './game/chooser.js';
 import { createHud } from './game/hud.js';
 import { createInput } from './game/input.js';
+import { createStore } from './game/store.js';
 import { LIVERIES } from './race/liveries.js';
 import { FIELD, LEVELS, YOU, createRace } from './race/race.js';
 import { createSound } from './audio/sound.js';
 import { createResolution } from './engine/resolution.js';
 
 const canvas = document.getElementById('view');
-const BEST = 'apex-86.best.brands-hatch';
-const LEVEL = 'apex-86.level';
-const VOLUME = 'apex-86.volume';
-const store = {
-  read() { try { return Number(localStorage.getItem(BEST)) || null; } catch { return null; } },
-  write(v) { try { localStorage.setItem(BEST, String(v)); } catch { /* private window: the best lap just isn't kept */ } },
-  level() { try { const v = localStorage.getItem(LEVEL); return v in LEVELS ? v : null; } catch { return null; } },
-  volumes() {
-    const usual = { music: 0.7, effects: 0.8 };
-    try {
-      const kept = JSON.parse(localStorage.getItem(VOLUME)) ?? {};
-      for (const name of Object.keys(usual)) if (kept[name] >= 0 && kept[name] <= 1) usual[name] = kept[name];
-    } catch { /* same */ }
-    return usual;
-  },
-  keepVolumes(v) { try { localStorage.setItem(VOLUME, JSON.stringify(v)); } catch { /* same */ } },
-  keepLevel(v) { try { localStorage.setItem(LEVEL, v); } catch { /* same */ } },
-};
+const loading = document.getElementById('loading');
+// Lets the loading text appear before some heavy work starts.
+const nextPaint = () => new Promise((done) => { requestAnimationFrame(() => setTimeout(done)); });
+// Reading `localStorage` is itself an error where a browser blocks it.
+const storage = (() => { try { return localStorage; } catch { return null; } })();
+const store = createStore(storage, { cars: CARS, circuits: CIRCUITS, levels: LEVELS });
 
-function start() {
+// `data` is the track data for the circuit in `choice`.
+function start(choice, data) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
@@ -68,41 +60,91 @@ function start() {
   sun.shadow.normalBias = 0.02;
   scene.add(sun, sun.target, new THREE.HemisphereLight(PALETTE.shade, PALETTE.bounce, 2.3));
 
-  const track = createTrack(brandsHatch);
   const ground = new THREE.MeshLambertMaterial({ map: groundTexture(), vertexColors: true });
-  const scenery = createScenery(track, ground);
-  const circuit = createCircuit(track, ground);
-  scene.add(circuit, scenery);
-
-  const model = createCarModel(environment, { number: YOU.number, livery: LIVERIES[YOU.number] });
-  scene.add(model.root);
-  const visual = createCarVisual(model);
   // One set of opponent cars is kept, and handed to the drivers of each race.
-  const fleet = createFleet(environment, FIELD.map(({ number }) => ({ number, livery: LIVERIES[number] })));
+  const fleet = createFleet(environment, FIELD.map(({ car, number }) => ({ car, number, livery: LIVERIES[number] })));
   scene.add(fleet.group);
   const rivals = FIELD.map((who, n) => ({ who, visual: createCarVisual(fleet.models[n]) }));
-  const effects = createEffects(scene, camera, track);
+  const effects = createEffects(scene, camera);
   const chase = createChase(camera);
-  const hud = createHud(track);
+  const hud = createHud();
   const volumes = store.volumes();
   const sound = createSound(volumes);
 
   const RACE_LAPS = 3;
   const STILL = { steer: 0, throttle: 0, brake: 0, handbrake: false };
   const SHOW = { skill: 0.93, bold: 0.6, nerve: 1, seed: 9 };
-  let screen = 'title';
+  let track;
+  let scenery;
+  let circuit;
+  let built = null; // the id of the circuit in the scene
+  let model;
+  let visual;
+  let screen = 'loading';
   let versus = true;
   let race;
-  let level = store.level() ?? 'normal';
+  let level = store.level();
   let clock = 0;
   let wrongWay = 0;
   let snap = true;
   let placed = { now: 0, since: 0, told: 0 };
   let refresh = 0;
 
+  // Swaps the whole world for another circuit.
+  function build(id, data) {
+    for (const old of [circuit, scenery]) {
+      if (!old) continue;
+      scene.remove(old);
+      old.traverse((part) => {
+        if (part.isInstancedMesh) part.dispose();
+        part.geometry?.dispose();
+        for (const material of [part.material ?? []].flat()) if (material !== ground) { material.map?.dispose(); material.dispose(); }
+      });
+    }
+    track = createTrack(data);
+    scenery = createScenery(track, ground);
+    circuit = createCircuit(track, ground);
+    scene.add(circuit, scenery);
+    hud.setTrack(track);
+    effects.setTrack(track);
+    built = id;
+  }
+  // Puts you in the car you chose. Cars stay in the garage once made.
+  const garage = {};
+  function takeCar(id) {
+    if (model) scene.remove(model.root);
+    if (!garage[id]) {
+      const made = createCarModel(environment, { car: id, number: YOU.number, livery: LIVERIES[YOU.number] });
+      garage[id] = { model: made, visual: createCarVisual(made) };
+    }
+    ({ model, visual } = garage[id]);
+    scene.add(model.root);
+  }
+  // Runs `then` on the chosen circuit, building it first if it isn't there yet.
+  async function onCircuit(then) {
+    const id = choice.circuit;
+    if (id !== built) {
+      loading.textContent = `Building ${CIRCUITS[id].name}…`;
+      show('loading');
+      try {
+        const data = await CIRCUITS[id].load();
+        await nextPaint();
+        build(id, data);
+      } catch (error) {
+        console.error(error);
+        choice.circuit = built;
+        store.keepChoice(choice);
+        openChooser();
+        chooser.problem(`${CIRCUITS[id].name} could not be loaded. Check your connection and try again.`);
+        return;
+      }
+    }
+    then();
+  }
+
   function show(name) { screen = name; hud.screen(name); if (name !== 'drive') input.release(); }
   function newRace(options) {
-    race = createRace(track, { best: store.read(), seed: Math.floor(Math.random() * 1e6), level, ...options });
+    race = createRace(track, { best: store.best(built, choice.car), seed: Math.floor(Math.random() * 1e6), level, car: choice.car, ...options });
     for (const e of race.entries) e.colour = LIVERIES[e.who.number].style === 'split' ? LIVERIES[e.who.number].stripes[0] : LIVERIES[e.who.number].base;
     for (const rival of rivals) { rival.entry = race.entries.find((e) => e.who === rival.who); rival.visual.reset(); }
     fleet.group.visible = race.entries.length > 1;
@@ -121,8 +163,19 @@ function start() {
     show('drive');
     document.activeElement?.blur();
   }
-  // The title screen has a race going on behind it.
-  function toTitle() { newRace({ laps: Infinity, rolling: true }); show('title'); document.getElementById('drive').focus(); }
+  // The menus have a race going on behind them.
+  const demo = () => newRace({ laps: Infinity, rolling: true });
+  function toTitle() {
+    demo();
+    document.getElementById('where').textContent = `${CARS[choice.car].name} · ${CIRCUITS[choice.circuit].name} · ${RACE_LAPS} laps · ${FIELD.length + 1} cars`;
+    show('title');
+    document.getElementById('drive').focus();
+  }
+  const chooser = createChooser({
+    cars: CARS, circuits: CIRCUITS, choice, bestLap: store.best,
+    onPick(kind, id) { store.keepChoice(choice); if (kind === 'car') { takeCar(id); demo(); } },
+  });
+  function openChooser() { show('choose'); chooser.open(); }
   function pause() { show('pause'); document.getElementById('resume').focus(); }
   function resume() { show('drive'); document.activeElement?.blur(); }
   function backOnTrack() {
@@ -138,15 +191,22 @@ function start() {
   }
 
   const input = createInput((tap) => {
-    if (tap === 'start') { if (screen === 'title' || screen === 'results') drive(true); else if (screen === 'pause') resume(); }
-    else if (tap === 'pause') { if (screen === 'drive') pause(); else if (screen === 'pause') resume(); }
+    if (tap === 'start') { if (['title', 'choose', 'results'].includes(screen)) onCircuit(() => drive(true)); else if (screen === 'pause') resume(); }
+    else if (tap === 'pause') { if (screen === 'drive') pause(); else if (screen === 'pause') resume(); else if (screen === 'choose') onCircuit(toTitle); }
+    else if (tap === 'camera' && screen === 'title') openChooser();
     else if (tap === 'camera' && screen === 'drive') { hud.say(chase.next(), clock, 0.8); snap = true; }
     else if (tap === 'reset' && screen === 'drive') backOnTrack();
+    else if (tap === 'reset' && screen === 'choose') onCircuit(toTitle);
+    else if (['up', 'down', 'left', 'right'].includes(tap)) { if (screen === 'choose') chooser.move(tap); }
     else if (tap === 'mute') hud.say(sound.mute() ? 'SOUND OFF' : 'SOUND ON', clock, 0.9);
   }, () => screen === 'drive');
   const click = (id, action) => { document.getElementById(id).onclick = action; };
   click('drive', () => drive(true));
   click('trial', () => drive(false));
+  click('change', openChooser);
+  click('go-race', () => onCircuit(() => drive(true)));
+  click('go-trial', () => onCircuit(() => drive(false)));
+  click('go-back', () => onCircuit(toTitle));
   click('resume', resume);
   click('restart', () => drive());
   click('quit', toTitle);
@@ -187,7 +247,7 @@ function start() {
 
     if (race.started && versus) { hud.say('GO!', clock, 1.2, 'good'); sound.go(); }
     if (me.lapped) {
-      if (laps.isBest) { store.write(laps.best); sound.ui('confirm'); }
+      if (laps.isBest) { store.keepBest(built, choice.car, laps.best); sound.ui('confirm'); }
       if (versus && laps.lap === race.laps) hud.say('FINAL LAP', clock, 2.4, 'good');
       else if (!versus || laps.isBest) hud.say(laps.isBest ? 'BEST LAP!' : 'LAP DONE', clock, 2.4, laps.isBest ? 'good' : '');
     }
@@ -213,7 +273,7 @@ function start() {
   function frame(dt) {
     const { car, laps } = race.player;
     const moving = screen !== 'pause';
-    if (screen === 'title' || screen === 'results') chase.showOff(car, dt);
+    if (screen !== 'drive' && screen !== 'pause') chase.showOff(car, dt, screen === 'choose' ? 1.7 : 0);
     else chase.update(car, moving ? dt : 0, { snap });
     snap = false;
     if (moving) {
@@ -240,6 +300,8 @@ function start() {
 
   const resolution = createResolution(renderer, camera);
   const advance = createStepper((dt) => step(dt));
+  build(choice.circuit, data);
+  takeCar(choice.car);
   toTitle();
   let last = performance.now();
   renderer.setAnimationLoop((now) => {
@@ -255,8 +317,8 @@ function start() {
   if (import.meta.env.DEV) {
     // For testing in the console: apex.run(10) drives ten seconds at once.
     window.apex = {
-      track, renderer, camera, scene, resolution, sound, drive, pause, toTitle,
-      get race() { return race; }, get car() { return race.player.car; }, get laps() { return race.player.laps; }, get screen() { return screen; },
+      renderer, camera, scene, resolution, sound, drive, pause, toTitle,
+      get track() { return track; }, get race() { return race; }, get car() { return race.player.car; }, get laps() { return race.player.laps; }, get screen() { return screen; },
       run(seconds, controls) {
         const auto = createAutopilot(track);
         for (let n = 0; n < seconds * 120; n += 1) {
@@ -269,15 +331,18 @@ function start() {
   }
 }
 
-// Let the loading text appear before the heavy work starts.
-requestAnimationFrame(() => setTimeout(() => {
-  try {
-    start();
-  } catch (error) {
-    console.error(error);
-    document.body.dataset.screen = 'error';
-    const message = document.getElementById('error');
-    message.textContent = 'Apex 86 could not start. It needs WebGL: turn on hardware acceleration in your browser, then reload.';
-    message.hidden = false;
-  }
-}));
+function fail(error, text) {
+  console.error(error);
+  document.body.dataset.screen = 'error';
+  const message = document.getElementById('error');
+  message.textContent = text;
+  message.hidden = false;
+}
+
+const choice = store.choice();
+const { name, load } = CIRCUITS[choice.circuit];
+loading.textContent = `Building ${name}…`;
+load().then(async (data) => {
+  await nextPaint();
+  try { start(choice, data); } catch (error) { fail(error, 'Apex 86 could not start. It needs WebGL: turn on hardware acceleration in your browser, then reload.'); }
+}, (error) => fail(error, `${name} could not be loaded. Check your connection, then reload.`));

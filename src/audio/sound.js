@@ -233,7 +233,7 @@ export function createSound(volumes) {
       }
       if (!ready()) return;
       // Behind the menus the race is only a murmur, and paused it is silent.
-      glide(out.world.gain, { drive: 0.8, title: 0.12, results: 0.2 }[screen] ?? 0, 0.08);
+      glide(out.world.gain, { drive: 0.8, title: 0.12, choose: 0.12, results: 0.2 }[screen] ?? 0, 0.08);
       if (screen === 'pause') return;
       updateMine(race.player.car, race.player.input, dt);
       updateOthers(race, camera);

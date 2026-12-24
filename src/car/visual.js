@@ -2,7 +2,6 @@
 // a good deal more than a real car would.
 import * as THREE from 'three';
 import { clamp, ease } from '../engine/maths.js';
-import { AXLE, TRACK_WIDTH, WHEEL } from './model.js';
 
 const spring = () => ({ at: 0, speed: 0 });
 function pull(s, target, stiffness, damping, dt) {
@@ -32,12 +31,13 @@ export function createCarVisual(model) {
   // Returns true when the exhaust pops.
   function update(car, input, dt) {
     const { track } = car;
+    const { axle, half, wheel: radius } = model.size;
     const { root, chassis, wheels } = model;
     const sin = Math.sin(car.heading);
     const cos = Math.cos(car.heading);
     const height = (ahead, left) => track.groundHeight(car.x + sin * ahead + cos * left, car.z + cos * ahead - sin * left);
-    const slope = Math.atan2(height(AXLE, 0) - height(-AXLE, 0), AXLE * 2);
-    const tilt = Math.atan2(height(0, TRACK_WIDTH) - height(0, -TRACK_WIDTH), TRACK_WIDTH * 2);
+    const slope = Math.atan2(height(axle, 0) - height(-axle, 0), axle * 2);
+    const tilt = Math.atan2(height(0, half) - height(0, -half), half * 2);
     const follow = first ? 1 : ease(car.airborne ? 2.5 : 22, dt);
     first = false;
     pitch += ((car.airborne ? -0.05 : -slope) - pitch) * follow;
@@ -72,11 +72,11 @@ export function createCarVisual(model) {
     // Front wheels point where the car is going, so drifts show opposite lock.
     const lock = clamp(input.steer * (car.drifting ? 0.1 : 0.42 / (1 + Math.abs(car.speed) * 0.025)) - car.slide * 0.9, -0.6, 0.6);
     steer += (lock - steer) * ease(16, dt);
-    spin += (car.speed / WHEEL) * dt;
+    spin += (car.speed / radius) * dt;
     const locked = input.handbrake && car.speed > 3;
     for (const { hub, wheel, front, side } of wheels) {
       hub.rotation.y = front ? steer : 0;
-      hub.position.y = WHEEL - droop + clamp(-roll.at * side * 0.25, -0.02, 0.03) + (Math.random() - 0.4) * buzz * 1.2;
+      hub.position.y = radius - droop + clamp(-roll.at * side * 0.25, -0.02, 0.03) + (Math.random() - 0.4) * buzz * 1.2;
       if (front || !locked) wheel.rotation.x = spin;
     }
     const braking = input.brake > 0.05 && car.speed > 0.2;

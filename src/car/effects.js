@@ -1,7 +1,6 @@
 // Tyre smoke, dust, sparks, skid marks and speed lines.
 import * as THREE from 'three';
 import { clamp } from '../engine/maths.js';
-import { AXLE, TRACK_WIDTH } from './model.js';
 
 const PUFFS = 360;
 const SPARKS = 90;
@@ -114,7 +113,8 @@ function createSparks() {
   };
 }
 
-function createSkids(track) {
+function createSkids() {
+  let track;
   const position = new Float32Array(MARKS * 12);
   const shade = new Float32Array(MARKS * 16);
   const index = [];
@@ -153,6 +153,8 @@ function createSkids(track) {
       last[which] = { x, z, strength, edge };
     },
     lift() { last[0] = null; last[1] = null; },
+    // Marks from the old track are wiped.
+    setTrack(to) { track = to; position.fill(0); shade.fill(0); geometry.attributes.position.needsUpdate = true; geometry.attributes.color.needsUpdate = true; },
   };
 }
 
@@ -184,10 +186,10 @@ function createSpeedLines() {
   };
 }
 
-export function createEffects(scene, camera, track) {
+export function createEffects(scene, camera) {
   const puffs = createPuffs();
   const sparks = createSparks();
-  const skids = createSkids(track);
+  const skids = createSkids();
   const streaks = createSpeedLines();
   // Smoke is drawn over the cars' windows, which are see-through too.
   puffs.points.renderOrder = 2;
@@ -202,6 +204,7 @@ export function createEffects(scene, camera, track) {
     const sin = Math.sin(car.heading);
     const cos = Math.cos(car.heading);
     const speed = Math.abs(car.speed);
+    const { axle, half } = car.size;
     const wheel = (ahead, left) => ({ x: car.x + sin * ahead + cos * left, z: car.z + cos * ahead - sin * left });
     const vx = Math.sin(car.travel) * car.speed;
     const vz = Math.cos(car.travel) * car.speed;
@@ -215,7 +218,7 @@ export function createEffects(scene, camera, track) {
     let owed = (owing.get(car) ?? 0) + share * dt * (paved ? Math.max(slip, launch, (lockup || 0) * 0.4) * 95 : clamp(speed / 25, 0, 1) * 60);
     while (owed >= 1) {
       owed -= 1;
-      const w = wheel(-AXLE, (Math.random() > 0.5 ? 1 : -1) * TRACK_WIDTH);
+      const w = wheel(-axle, (Math.random() > 0.5 ? 1 : -1) * half);
       const y = car.y + 0.12;
       const drag = 0.32 + Math.random() * 0.2;
       const j = () => (Math.random() - 0.5) * 2.2;
@@ -223,7 +226,7 @@ export function createEffects(scene, camera, track) {
       else puffs.spawn(w.x, y, w.z, vx * 0.4 + j(), 1 + Math.random() * 1.4, vz * 0.4 + j(), 0.9 + Math.random(), 0.6 + Math.random() * 0.6, 0.42, car.surface === 'gravel' ? '#e0c493' : '#a99a63');
     }
     owing.set(car, owed);
-    if (share === 1) [1, -1].forEach((side, n) => { const w = wheel(-AXLE, side * TRACK_WIDTH); skids.draw(n, w.x, w.z, marks); });
+    if (share === 1) [1, -1].forEach((side, n) => { const w = wheel(-axle, side * half); skids.draw(n, w.x, w.z, marks); });
 
     if (car.hit > 2) {
       const w = wheel(0.6, 0);
@@ -244,6 +247,7 @@ export function createEffects(scene, camera, track) {
   }
   return {
     update,
+    setTrack(next) { skids.setTrack(next); },
     frame(car, dt, showStreaks) { puffs.update(dt); sparks.update(dt); streaks.update(showStreaks ? car.speed : 0, dt); },
     reset() { skids.lift(); puffs.clear(); },
     resize(height, fov) { puffs.setScale(height / (2 * Math.tan((fov * Math.PI) / 360))); },

@@ -4,10 +4,12 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp } from '../engine/maths.js';
 import { paint } from '../world/textures.js';
-import { AERIAL, AXLE, BADGES, PIPES, TRACK_WIDTH, WHEEL, createAerial, createParts } from './kessler.js';
+import { CARS } from './cars.js';
+import * as kessler from './kessler.js';
 import { paintLivery } from './livery.js';
 
-export { AXLE, TRACK_WIDTH, WHEEL };
+// The shape of each car in cars.js.
+export const BODIES = { 'kessler-k3': kessler };
 const CLOSE = 34; // metres within which an opponent gets the full detail
 const CLOSEST = 3; // and how many can have it at once
 
@@ -62,10 +64,12 @@ const tyreTexture = () => paint(1024, 128, (ctx, w, h) => {
   }
 });
 
-let shared = null;
-function carParts() {
-  shared ??= { fine: createParts(true), far: createParts(false), aerial: createAerial(), flame: createFlame() };
-  return shared;
+// Each car's shapes are made once, the first time they are needed.
+const made = {};
+function carParts(id) {
+  const body = BODIES[id];
+  made[id] ??= { fine: body.createParts(true), far: body.createParts(false), aerial: body.createAerial(), flame: createFlame() };
+  return made[id];
 }
 
 // Fire from the exhaust: a tongue from each pipe that fades along its length.
@@ -108,7 +112,9 @@ const DISC = { cold: new THREE.Color('#54545f'), hot: new THREE.Color('#ff5a14')
 
 // The moving frame of a car: a body that leans, an aerial that whips, and four
 // wheels. `face` turns the right-hand wheels round, so both sides look outward.
-function createRig() {
+function createRig(id) {
+  const { AERIAL, PIPES } = BODIES[id];
+  const { size } = CARS[id];
   const root = new THREE.Group();
   root.rotation.order = 'YXZ';
   const chassis = new THREE.Group();
@@ -118,9 +124,9 @@ function createRig() {
   pipes.position.set(...PIPES);
   chassis.add(aerial, pipes);
   root.add(chassis);
-  const wheels = [[TRACK_WIDTH, AXLE], [-TRACK_WIDTH, AXLE], [TRACK_WIDTH, -AXLE], [-TRACK_WIDTH, -AXLE]].map(([x, z], i) => {
+  const wheels = [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, z]) => [x * size.half, z * size.axle]).map(([x, z], i) => {
     const hub = new THREE.Group();
-    hub.position.set(x, WHEEL, z);
+    hub.position.set(x, size.wheel, z);
     hub.rotation.order = 'YXZ';
     const wheel = new THREE.Group();
     const face = new THREE.Group();
@@ -133,13 +139,13 @@ function createRig() {
     root.add(hub);
     return { hub, wheel, face, still, front: i < 2, side: Math.sign(x) };
   });
-  return { root, chassis, aerial, pipes, wheels };
+  return { size, root, chassis, aerial, pipes, wheels };
 }
 
-export function createCarModel(environment, { number, livery }) {
-  const { fine, aerial, flame } = carParts();
+export function createCarModel(environment, { car, number, livery }) {
+  const { fine, aerial, flame } = carParts(car);
   const materials = carMaterials(environment);
-  const rig = createRig();
+  const rig = createRig(car);
   const add = (parent, geometry, material, { shadow = false, order = 0 } = {}) => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.castShadow = shadow;
@@ -147,7 +153,7 @@ export function createCarModel(environment, { number, livery }) {
     parent.add(mesh);
     return mesh;
   };
-  add(rig.chassis, fine.paint, materials.lacquer(paintLivery(number, livery, BADGES, 2)), { shadow: true });
+  add(rig.chassis, fine.paint, materials.lacquer(paintLivery(number, livery, BODIES[car].BADGES, 2)), { shadow: true });
   add(rig.chassis, fine.solid, materials.solid, { shadow: true });
   for (const name of ['chrome', 'glow', 'tail']) add(rig.chassis, fine[name], materials[name]);
   // After skid marks, before smoke.
@@ -168,10 +174,9 @@ export function createCarModel(environment, { number, livery }) {
   };
 }
 
-// All the opponents. Apart from the paint, every part is drawn for the whole
-// field in one go, which keeps a full grid cheap.
+// All the opponents. Apart from the paint, each part is drawn in one go for
+// every car of the same make, which keeps a full grid cheap.
 export function createFleet(environment, drivers) {
-  const { fine, far, aerial, flame } = carParts();
   const materials = carMaterials(environment);
   const group = new THREE.Group();
   const shadeMap = paint(64, 128, (ctx, w, h) => {
@@ -188,32 +193,42 @@ export function createFleet(environment, drivers) {
     group.add(mesh);
     return mesh;
   };
-  const near = {
-    body: [many(fine.solid, materials.solid, CLOSEST), many(fine.chrome, materials.chrome, CLOSEST), many(fine.glow, materials.glow, CLOSEST), many(fine.glass, materials.glass, CLOSEST, 1)],
-    aerial: many(aerial, new THREE.MeshBasicMaterial({ color: '#16161e' }), CLOSEST), flame: many(flame, materials.flame, CLOSEST, 3),
-    tail: many(fine.tail, materials.tail, CLOSEST), tyre: many(fine.tyre, materials.tyre, CLOSEST * 4), rim: many(fine.rim, materials.rim, CLOSEST * 4),
-    disc: many(fine.disc, materials.disc, CLOSEST * 4), caliper: many(fine.caliper, materials.solid, CLOSEST * 4),
+  // The shared parts for one make of car: detailed ones, and simple ones.
+  const createKit = (id, all) => {
+    const { fine, far, aerial, flame } = carParts(id);
+    const few = Math.min(all, CLOSEST);
+    return {
+      fine, far, counts: [0, 0],
+      near: {
+        body: [many(fine.solid, materials.solid, few), many(fine.chrome, materials.chrome, few), many(fine.glow, materials.glow, few), many(fine.glass, materials.glass, few, 1)],
+        aerial: many(aerial, whipMaterial, few), flame: many(flame, materials.flame, few, 3),
+        tail: many(fine.tail, materials.tail, few), tyre: many(fine.tyre, materials.tyre, few * 4), rim: many(fine.rim, materials.rim, few * 4),
+        disc: many(fine.disc, materials.disc, few * 4), caliper: many(fine.caliper, materials.solid, few * 4),
+      },
+      away: {
+        body: [many(far.solid, materials.solid, all), many(far.glow, materials.glow, all), many(far.glass, materials.glassFar, all)],
+        tail: many(far.tail, materials.tail, all), tyre: many(far.tyre, materials.tyre, all * 4), rim: many(far.rim, materials.rimFar, all * 4),
+      },
+    };
   };
-  const all = drivers.length;
-  const away = {
-    body: [many(far.solid, materials.solid, all), many(far.glow, materials.glow, all), many(far.glass, materials.glassFar, all)],
-    tail: many(far.tail, materials.tail, all), tyre: many(far.tyre, materials.tyre, all * 4), rim: many(far.rim, materials.rimFar, all * 4),
-  };
+  const whipMaterial = new THREE.MeshBasicMaterial({ color: '#16161e' });
+  const kits = {};
+  for (const { car } of drivers) kits[car] ??= createKit(car, drivers.filter((d) => d.car === car).length);
   const shade = many(new THREE.PlaneGeometry(2.5, 5.2).rotateX(-Math.PI / 2).translate(0.25, 0.03, -0.1),
-    new THREE.MeshBasicMaterial({ color: '#17122e', alphaMap: shadeMap, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }), all);
-  shade.count = all;
+    new THREE.MeshBasicMaterial({ color: '#17122e', alphaMap: shadeMap, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }), drivers.length);
+  shade.count = drivers.length;
   const tone = new THREE.Color();
   const ahead = new THREE.Vector3();
   const offset = new THREE.Vector3();
 
-  const models = drivers.map(({ number, livery }) => {
-    const rig = createRig();
-    const shell = new THREE.Mesh(far.paint, materials.paint(paintLivery(number, livery, BADGES, 1.1)));
+  const models = drivers.map(({ car, number, livery }) => {
+    const rig = createRig(car);
+    const shell = new THREE.Mesh(kits[car].far.paint, materials.paint(paintLivery(number, livery, BODIES[car].BADGES, 1.1)));
     rig.chassis.add(shell);
     group.add(rig.root);
     const state = { glow: 0, heat: [0, 0], flame: 0 };
     return {
-      ...rig, shell, state,
+      ...rig, kit: kits[car], shell, state,
       setBrakes(glow) { state.glow = glow; },
       setHeat(front, rear) { state.heat[0] = front; state.heat[1] = rear; },
       setFlame(size) { state.flame = size; },
@@ -230,14 +245,15 @@ export function createFleet(environment, drivers) {
       entry.d = offset.length() + (offset.dot(ahead) < -3 ? 1000 : 0);
     }
     nearest.sort((a, b) => a.d - b.d);
-    const counts = [0, 0];
+    for (const kit of Object.values(kits)) kit.counts.fill(0);
     nearest.forEach(({ model, d }, order) => {
-      const { root, chassis, aerial: whip, pipes, wheels, shell, state } = model;
+      const { kit, root, chassis, aerial: whip, pipes, wheels, shell, state } = model;
+      const { near, away, counts } = kit;
       const close = order < CLOSEST && d < CLOSE;
       const set = close ? near : away;
       const n = counts[close ? 0 : 1];
       counts[close ? 0 : 1] += 1;
-      shell.geometry = close ? fine.paint : far.paint;
+      shell.geometry = (close ? kit.fine : kit.far).paint;
       if (close) { const size = state.flame > 0.03 ? state.flame : 0; pipes.scale.set(size ? 0.6 + size * 0.7 : 0, size ? 0.6 + size * 0.7 : 0, size); }
       root.updateMatrixWorld(true);
       for (const mesh of set.body) mesh.setMatrixAt(n, chassis.matrixWorld);
@@ -255,7 +271,7 @@ export function createFleet(environment, drivers) {
         near.caliper.setMatrixAt(at, still.matrixWorld);
       });
     });
-    [near, away].forEach((set, which) => {
+    for (const { near, away, counts } of Object.values(kits)) [near, away].forEach((set, which) => {
       for (const [name, mesh] of Object.entries(set).flatMap(([key, v]) => [v].flat().map((m) => [key, m]))) {
         mesh.count = counts[which] * (['tyre', 'rim', 'disc', 'caliper'].includes(name) ? 4 : 1);
         mesh.visible = mesh.count > 0;

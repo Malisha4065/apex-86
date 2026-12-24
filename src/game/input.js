@@ -6,7 +6,7 @@ const KEYS = {
   ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'drift',
 };
 const TAPS = { KeyR: 'reset', KeyC: 'camera', Escape: 'pause', KeyP: 'pause', Enter: 'start', KeyM: 'mute' };
-const PAD_TAPS = { 1: 'reset', 3: 'camera', 9: 'pause', 0: 'start' };
+const PAD_TAPS = { 1: 'reset', 3: 'camera', 9: 'pause', 0: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
 
 // `driving` says whether the keys belong to the car or to the menus.
 export function createInput(onTap, driving = () => true) {
@@ -17,8 +17,8 @@ export function createInput(onTap, driving = () => true) {
   addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const name = driving() ? KEYS[event.code] : null;
-    // On a menu, Enter presses whichever button is selected.
-    const tap = event.code === 'Enter' && event.target?.closest?.('button, a, input') ? null : TAPS[event.code];
+    // On a menu, Enter presses whichever button is selected. On a choice it starts.
+    const tap = event.code === 'Enter' && event.target?.closest?.('button, a, input:not([type="radio"])') ? null : TAPS[event.code];
     if (name || tap) event.preventDefault();
     if (name) { held.add(name); state.device = 'keys'; }
     if (tap && !event.repeat) onTap(tap);

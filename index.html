@@ -31,10 +31,11 @@
 
     <section id="title">
       <h1>APEX <b>86</b></h1>
-      <p class="where">Brands Hatch · 3 laps · 10 cars</p>
+      <p class="where" id="where"></p>
       <div class="row">
         <button id="drive" type="button">Race</button>
         <button id="trial" type="button" class="quiet">Time trial</button>
+        <button id="change" type="button" class="quiet">Car and circuit</button>
       </div>
       <fieldset id="level">
         <legend>Opponents</legend>
@@ -50,13 +51,34 @@
         <li><kbd>↑</kbd><kbd>↓</kbd> Accelerate, brake</li>
         <li><kbd>←</kbd><kbd>→</kbd> Steer</li>
         <li><kbd>Space</kbd> Tap while turning to drift</li>
-        <li><kbd>C</kbd> Camera</li>
+        <li><kbd>C</kbd> Camera, or change car and circuit here</li>
         <li><kbd>R</kbd> Back on track</li>
         <li><kbd>Esc</kbd> Pause</li>
         <li><kbd>M</kbd> Sound on or off</li>
       </ul>
-      <p class="pad">Gamepad: triggers and left stick, A to drift, Y camera, B back on track</p>
+      <p class="pad">Gamepad: triggers and left stick, A to drift, Y camera, B back on track. On this screen, A races and Y changes car and circuit</p>
       <p class="credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors. <a href="https://github.com/Malisha4065/apex-86/blob/main/CREDITS.md" target="_blank" rel="noreferrer">All credits</a></p>
+    </section>
+
+    <section id="choose">
+      <h2>Car and circuit</h2>
+      <fieldset class="cards">
+        <legend>Car</legend>
+        <div id="cars"></div>
+        <p id="car-about"></p>
+      </fieldset>
+      <fieldset class="cards">
+        <legend>Circuit</legend>
+        <div id="circuits"></div>
+        <p id="circuit-about"></p>
+      </fieldset>
+      <p id="record" aria-live="polite"></p>
+      <div class="row">
+        <button id="go-race" type="button">Race</button>
+        <button id="go-trial" type="button" class="quiet">Time trial</button>
+        <button id="go-back" type="button" class="quiet">Back</button>
+      </div>
+      <p id="choose-problem" role="alert" hidden></p>
     </section>
 
     <section id="pause">
@@ -82,7 +104,7 @@
       </div>
     </section>
 
-    <p id="loading">Building Brands Hatch…</p>
+    <p id="loading" role="status">Loading…</p>
     <p id="error" hidden></p>
     <script type="module" src="/src/main.js"></script>
   </body>
