@@ -1,0 +1,111 @@
+# Apex 86: project notes for Claude
+
+## The game
+
+An arcade racing game for desktop browsers, built with three.js. Pick a real
+circuit, pick a classic 80s or 90s GT or touring car, and race AI opponents.
+It is track racing only, not open world.
+
+- **Driving:** arcade first. Easy to pick up and fun straight away, not a
+  simulator.
+- **Opponents:** fun to race and a bit competitive. They fight for places and
+  make mistakes, and they never feel unfair.
+- **Look:** stylised realism. Believable car shapes and tracks, with bold,
+  exaggerated animation and effects (body roll, squat, drift smoke, sparks,
+  speed lines, camera punch). It should feel like an advanced arcade game, not
+  a plain or retro-pixel one.
+- **Mood:** 80s racing, in the colours, menus, sound and music.
+- **Cars:** shaped after real racers of the era, with invented names and
+  liveries. Don't use real makers' or sponsors' names or logos in the game.
+- **Tracks:** real circuit layouts, built from open data.
+- **Speed:** aim for 60 frames per second on integrated laptop graphics (Intel
+  Iris Xe).
+
+## Workflow
+
+- **Commit first.** Before starting any new task or change, commit the current
+  finished work so each change lands in its own commit. Don't stack a new
+  change on top of uncommitted work.
+- **Every change to the game gets a Linear issue first.** If a code or asset
+  change has no issue yet (for example, it came up in chat or as a follow-up
+  to other work), propose one before starting: show the title, description,
+  parent epic or issue, and label, and wait for the user's approval. Then
+  create it, set it to In Progress, and start the work. Commit it with the
+  issue ID as described below. Documentation and tooling changes (this file,
+  skills) don't need an issue.
+- **Brainstorm Discussions items with the user first.** Before starting any
+  sub-issue of the Discussions epic (DUS-95), at any depth, ask the user for a
+  brainstorming session: talk through the goals, options and open questions
+  together. Then show the plan and wait for their approval. Only then set
+  the issue to In Progress and start.
+
+## Subagents
+
+Use Sonnet subagents (`model: "sonnet"`) for grunt work that they can finish
+faster: wide searches, gathering and converting track data, repetitive edits,
+bulk asset processing, routine test runs. The user has asked for this, so
+there is no need to ask each time.
+
+Do the work that needs attention to detail yourself: car handling, opponent
+behaviour, car shapes, the look and feel, architecture, and anything subtle to
+debug. Check what a subagent hands back before committing it. Never let two
+agents edit the same files at once.
+
+## Linear
+
+Issues live in the "Apex 86" project of the DUS team. That team also holds
+another game, Heliosphere, and both share the DUS numbers. Always set the
+project to "Apex 86", use only the epics below, and never touch issues in the
+other project.
+
+| Epic | Issue | What goes in it |
+| --- | --- | --- |
+| Questions | DUS-93 | Things to clarify |
+| Ideas | DUS-94 | Features to build |
+| Discussions | DUS-95 | Brainstorm first, then build |
+| Bugs | DUS-96 | Bugs found while playing |
+| Housekeeping | DUS-97 | Repo and tooling |
+
+Labels are Feature, Improvement and Bug. Epic is only for the five above.
+
+## This repository is public
+
+Anyone can read every file, commit message and author line, including old
+versions. Before each commit, check the staged changes for personal details:
+names, email addresses, account or chat links, paths from someone's computer,
+keys, tokens and `.env` files. Leave them out of commit messages too, session
+links included.
+
+Only add models, textures, sounds, music, fonts and track data with a licence
+that allows sharing them here. Record each one, with its source and licence,
+in `CREDITS.md`.
+
+## Commit messages
+
+Commit straight to `main` (no branches or pull requests). When a change
+comes from a Linear issue, start the subject with the issue ID and end the
+body with a keyword line (DUS-120 is only an example ID):
+
+```
+DUS-120: Add drift smoke
+
+The rear tyres now leave smoke when the car slides.
+
+Fixes DUS-120
+```
+
+- `Fixes DUS-120` for work that completes the issue, `Part of DUS-120` for
+  partial work. Several issues: `Fixes DUS-120, DUS-121`.
+- A change with no issue gets a plain subject and no keyword line.
+- Linear's GitHub integration picks up pushed commits: it attaches each
+  commit to the issues it names, and `Fixes` moves the issue to Done
+  (usually within a minute). After pushing, check the issue. If the link
+  or status didn't arrive, set it by hand and attach the GitHub commit link.
+
+Commit as the repository's owner, with the GitHub noreply address, never a
+personal one. Set this once in each clone, before the first commit:
+
+```bash
+git config user.name "Malisha4065"
+git config user.email "128911037+Malisha4065@users.noreply.github.com"
+```
