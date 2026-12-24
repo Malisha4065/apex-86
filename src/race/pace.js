@@ -1,15 +1,18 @@
 // How fast each part of the track can be taken, on the racing line and away
-// from it. Worked out once per track and shared by all the drivers.
+// from it. Worked out once per car on each track, and shared by
+// its drivers.
+import { HANDLING } from '../car/physics.js';
 import { clamp } from '../engine/maths.js';
 
-const GRIP = 14.6; // a little less than the car has, to leave room for error
-const BRAKES = 11;
+// Less than the car really has, to leave room for error.
+const GRIP = 0.86;
+const BRAKES = 0.61;
 
-export function createPace(track) {
+export function createPace(track, { grip, brakes } = HANDLING) {
   const { count, step, at } = track;
   const profile = (bendAt) => {
-    const speed = Float32Array.from({ length: count }, (_, i) => Math.min(80, Math.sqrt(GRIP / Math.max(Math.abs(bendAt(i)), 1e-4))));
-    for (let i = count * 2 - 1; i >= 0; i -= 1) speed[at(i)] = Math.min(speed[at(i)], Math.sqrt(speed[at(i + 1)] ** 2 + 2 * BRAKES * step));
+    const speed = Float32Array.from({ length: count }, (_, i) => Math.min(80, Math.sqrt((GRIP * grip) / Math.max(Math.abs(bendAt(i)), 1e-4))));
+    for (let i = count * 2 - 1; i >= 0; i -= 1) speed[at(i)] = Math.min(speed[at(i)], Math.sqrt(speed[at(i + 1)] ** 2 + 2 * BRAKES * brakes * step));
     return speed;
   };
   const px = Float32Array.from({ length: count }, (_, i) => track.x[i] + track.tz[i] * track.line[i]);

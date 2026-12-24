@@ -1,6 +1,6 @@
 // One computer driver. It follows the racing line, looks for a way past slower
 // cars, leaves room for cars alongside, covers the inside when under attack,
-// and now and then gets it wrong. It has the same car as the player.
+// and now and then gets it wrong. Its car is one the player can drive too.
 import { approach, clamp, createRandom, lerp, wrapAngle } from '../engine/maths.js';
 
 const CAR_WIDTH = 2.15; // room to leave between the middles of two cars

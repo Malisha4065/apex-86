@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { CARS } from '../src/car/cars.js';
 import { createRace } from '../src/race/race.js';
 import { LIVERIES } from '../src/race/liveries.js';
 import { FIELD, YOU } from '../src/race/race.js';
@@ -52,6 +53,17 @@ test('harder levels are quicker', () => {
   };
   const [easy, normal, hard] = ['easy', 'normal', 'hard'].map(winner);
   assert.ok(easy > normal + 1 && normal > hard + 1, `${easy} ${normal} ${hard}`);
+});
+
+test('no car is much quicker than another, however hard you push', () => {
+  for (const skill of [0.86, 0.94, 1]) {
+    const times = Object.keys(CARS).map((car) => {
+      const race = createRace(brands, { laps: 1, seed: 1, field: [], rolling: true, car });
+      while (race.clock < 200 && race.player.time === null) race.update(still, STEP, { skill, bold: 0.5, nerve: 1, seed: 3 });
+      return race.player.laps.last;
+    });
+    assert.ok(Math.max(...times) - Math.min(...times) < 0.9, `at ${skill}: ${times.map((t) => t.toFixed(2))}`);
+  }
 });
 
 test('the field steers round a car parked on the road', () => {

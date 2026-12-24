@@ -3,9 +3,9 @@ import { clamp } from '../engine/maths.js';
 import { PALETTE } from '../world/palette.js';
 import { paint } from '../world/textures.js';
 
-const BACK = -2.13; // the picture covers this much of the car's length
+export const BACK = -2.13; // the picture covers this much of the car's length
 const FRONT = 2.13;
-const LONG = FRONT - BACK;
+export const LONG = FRONT - BACK;
 
 // Where each part of the body sits in the paint picture.
 export const SHEET = { w: 1440, h: 928 };
@@ -19,7 +19,8 @@ export function sheet(name, fx, fy) {
   return [(x + clamp(fx, 0, 1) * w) / SHEET.w, 1 - (y + clamp(fy, 0, 1) * h) / SHEET.h];
 }
 
-export function paintLivery(number, look, { maker, model, badge }, scale) {
+// `layout` says where things go on this car, in metres.
+export function paintLivery(number, look, { badges: { maker, model, badge }, layout }, scale) {
   const { base, dark, stripes, sponsor, ink, sill, style } = look;
   return paint(Math.round(SHEET.w * scale), Math.round(SHEET.h * scale), (ctx) => {
     ctx.scale(scale, scale);
@@ -91,24 +92,14 @@ export function paintLivery(number, look, { maker, model, badge }, scale) {
       }
       ctx.fillStyle = dark;
       ctx.fillRect(ox, Y(0.305), w, h);
-      text(sponsor, X(1.28), Y(0.755), 24, ink, 160);
+      text(sponsor, X(layout.sponsor[0]), Y(layout.sponsor[1]), 24, ink, 160);
       text('KORVEX', X(-0.05), Y(0.235), 22, sill, 200);
-      roundel(X(0.28), Y(0.6), 46);
+      roundel(X(layout.number[0]), Y(layout.number[1]), layout.number[2]);
       // Panel gaps, door handle and rubbing strip.
       ctx.strokeStyle = 'rgba(20,20,34,.75)';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.moveTo(X(0.72), Y(0.9));
-      ctx.lineTo(X(0.7), Y(0.3));
-      ctx.moveTo(X(-0.55), Y(0.95));
-      ctx.lineTo(X(-0.6), Y(0.5));
-      ctx.lineTo(X(-0.72), Y(0.3));
-      ctx.moveTo(X(1.86), Y(0.8));
-      ctx.lineTo(X(1.86), Y(0.5));
-      ctx.moveTo(X(FRONT), Y(0.5));
-      ctx.lineTo(X(1.72), Y(0.5));
-      ctx.moveTo(X(BACK), Y(0.52));
-      ctx.lineTo(X(-1.7), Y(0.52));
+      for (const line of layout.gaps) line.forEach(([z, y], n) => (n ? ctx.lineTo(X(z), Y(y)) : ctx.moveTo(X(z), Y(y))));
       ctx.stroke();
       ctx.translate(facing * -2.6, 0);
       ctx.strokeStyle = 'rgba(255,255,255,.4)';
@@ -120,7 +111,7 @@ export function paintLivery(number, look, { maker, model, badge }, scale) {
       low.addColorStop(1, 'rgba(24,14,52,.5)');
       ctx.fillStyle = low;
       ctx.fillRect(ox, Y(0.52), w, h);
-      for (const wheel of [-1.28, 1.28]) {
+      for (const wheel of layout.wheels) {
         const round = ctx.createRadialGradient(X(wheel), Y(0.315), 0.34 * px, X(wheel), Y(0.315), 0.5 * px);
         round.addColorStop(0, 'rgba(24,14,52,.5)');
         round.addColorStop(1, 'rgba(24,14,52,0)');
@@ -128,14 +119,14 @@ export function paintLivery(number, look, { maker, model, badge }, scale) {
         ctx.fillRect(ox, oy, w, h);
       }
       ctx.fillStyle = '#1b1b28';
-      ctx.fillRect(Math.min(X(-0.4), X(-0.56)), Y(0.8), 0.16 * px, 8);
+      for (const z of layout.handles) ctx.fillRect(Math.min(X(z + 0.08), X(z - 0.08)), Y(layout.handleY), 0.16 * px, 8);
       ctx.fillStyle = 'rgba(20,20,34,.28)';
-      ctx.fillRect(ox, Y(0.72), w, 2.5);
+      ctx.fillRect(ox, Y(layout.crease), w, 2.5);
       ctx.fillStyle = 'rgba(255,255,255,.5)';
-      ctx.fillRect(ox, Y(0.735), w, 2);
+      ctx.fillRect(ox, Y(layout.crease + 0.015), w, 2);
       // The rear lamps wrap round the corners.
       ctx.fillStyle = '#c3202a';
-      ctx.fillRect(Math.min(X(BACK + 0.0), X(BACK + 0.12)), Y(0.78), 0.12 * px, 0.115 * py);
+      if (layout.lampY) ctx.fillRect(Math.min(X(layout.back), X(layout.back + 0.12)), Y(layout.lampY), 0.12 * px, 0.115 * py);
       ctx.restore();
     }
     // From above: the bonnet, roof and boot.
@@ -149,7 +140,7 @@ export function paintLivery(number, look, { maker, model, badge }, scale) {
         ctx.fillRect(ox, mid + at * q, w, 0.13 * q);
       });
       // The bonnet number reads from the front, the roof number from behind.
-      for (const [z, r, turn] of [[1.42, 58, 1], [-0.54, 62, -1]]) {
+      for (const [z, r, turn] of [[layout.bonnetNumber, 58, 1], [layout.roofNumber, 62, -1]]) {
         ctx.save();
         ctx.translate(X(z), mid);
         ctx.rotate(turn * Math.PI / 2);
@@ -158,10 +149,9 @@ export function paintLivery(number, look, { maker, model, badge }, scale) {
       }
       ctx.strokeStyle = 'rgba(20,20,34,.7)';
       ctx.lineWidth = 2.5;
-      ctx.strokeRect(X(0.72), mid - 0.7 * q, 1.32 * px, 1.4 * q);
-      ctx.strokeRect(X(-2.09), mid - 0.68 * q, 0.55 * px, 1.36 * q);
+      for (const [from, long, wide] of [layout.bonnet, layout.boot]) ctx.strokeRect(X(from), mid - (wide / 2) * q, long * px, wide * q);
       ctx.fillStyle = 'rgba(20,20,34,.85)';
-      ctx.fillRect(X(0.6), mid - 0.7 * q, 0.06 * px, 1.4 * q);
+      ctx.fillRect(X(layout.cowl), mid - 0.7 * q, 0.06 * px, 1.4 * q);
     }
     // The nose and the tail.
     const face = (name) => {
@@ -175,8 +165,9 @@ export function paintLivery(number, look, { maker, model, badge }, scale) {
     }
     {
       const { X, Y, ox, w } = face('back');
-      text(maker, X(-0.42), Y(0.582), 21, ink, 130);
-      text(model, X(0.43), Y(0.582), 21, ink, 130);
+      const [x, y, wide = 130] = layout.tailText;
+      text(maker, X(-x), Y(y), 21, ink, wide);
+      text(model, X(x), Y(y), 21, ink, wide);
       ctx.fillStyle = dark;
       ctx.fillRect(ox, Y(0.33), w, 80);
     }

@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { CARS } from '../src/car/cars.js';
 import { createJukebox } from '../src/audio/jukebox.js';
-import { LAYERS, layerMix, rpmOf, tyreMix } from '../src/audio/mix.js';
+import { ENGINES } from '../src/audio/engines.js';
+import { layerMix, rpmOf, tyreMix } from '../src/audio/mix.js';
 import { blowOff, crash, engineLoop, kerbLoop, looseLoop, squealLoop, windLoop } from '../src/audio/synth.js';
 
-const loops = { ...Object.fromEntries(LAYERS.map((rpm) => [`engine ${rpm}`, engineLoop(rpm)])), squeal: squealLoop(), gravel: looseLoop(420, 3), wind: windLoop() };
+const loops = { ...Object.fromEntries(Object.entries(ENGINES).flatMap(([name, engine]) => engine.layers.map((rpm) => [`${name} ${rpm}`, engineLoop(rpm, engine)]))), squeal: squealLoop(), gravel: looseLoop(420, 3), wind: windLoop() };
 
 test('every sound is clean and at a sensible level', () => {
   const all = { ...loops, grass: looseLoop(60, 4), kerb: kerbLoop(), crash: crash(1, 1), bump: crash(4, 0.25), 'blow-off': blowOff() };
@@ -26,15 +28,28 @@ test('loops join up without a click', () => {
   }
 });
 
-test('the engine blends smoothly and rises with the revs', () => {
-  let last = 0;
-  for (let revs = 0.14; revs <= 1; revs += 0.01) {
-    const rpm = rpmOf(revs);
-    assert.ok(rpm >= last);
-    last = rpm;
-    const power = layerMix(rpm).reduce((sum, v) => sum + v * v, 0);
-    assert.ok(Math.abs(power - 1) < 1e-6, `${rpm} rpm: ${power}`);
+test('every engine blends smoothly and rises with the revs', () => {
+  for (const { revs: range, layers } of Object.values(ENGINES)) {
+    let last = 0;
+    for (let revs = 0.14; revs <= 1; revs += 0.01) {
+      const rpm = rpmOf(revs, range);
+      assert.ok(rpm >= last);
+      last = rpm;
+      const power = layerMix(rpm, layers).reduce((sum, v) => sum + v * v, 0);
+      assert.ok(Math.abs(power - 1) < 1e-6, `${rpm} rpm: ${power}`);
+    }
   }
+});
+
+test('the howl is brighter than the warble, and the growl is deeper', () => {
+  // Compares the size of the wave's slope with the wave itself, at the same revs.
+  const bright = (name) => { const { layers } = ENGINES[name]; return layers.reduce((sum, rpm) => { const loop = loops[`${name} ${rpm}`]; const slope = loop.reduce((n, v, i) => n + (i ? (v - loop[i - 1]) ** 2 : 0), 0); return sum + Math.sqrt(slope / loop.reduce((n, v) => n + v * v, 0)); }, 0) / layers.length; };
+  assert.ok(bright('howl') > bright('warble') * 1.15, `${bright('howl')} ${bright('warble')}`);
+  assert.ok(bright('growl') < bright('warble') * 0.8, `${bright('growl')} ${bright('warble')}`);
+});
+
+test('every car has an engine', () => {
+  for (const [id, { engine }] of Object.entries(CARS)) assert.ok(ENGINES[engine], id);
 });
 
 test('tyres squeal in a slide on tarmac, and nowhere else', () => {

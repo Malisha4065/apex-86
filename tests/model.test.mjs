@@ -1,9 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createParts, CABIN, createCabin } from '../src/car/kessler.js';
+import { CARS } from '../src/car/cars.js';
+import { BODIES } from '../src/car/model.js';
 
-test('the roof meets the panels below it all the way round', () => {
-  const { roof } = CABIN;
+test('every car has a body of its own', () => {
+  for (const id of Object.keys(CARS)) assert.ok(BODIES[id], id);
+  assert.equal(new Set(Object.values(BODIES)).size, Object.keys(CARS).length);
+});
+
+for (const [id, { cabin, createCabin }] of Object.entries(BODIES)) test(`${id}: the roof meets the panels below it all the way round`, () => {
+  const { roof } = cabin;
   const p = createCabin().roof.getAttribute('position');
   let edges = 0;
   let highest = 0;
@@ -19,7 +25,7 @@ test('the roof meets the panels below it all the way round', () => {
   assert.ok(highest > 0.02, 'the roof is still domed');
 });
 
-test('every part of the car is well formed, and the distant version is light', () => {
+for (const [id, { createParts }] of Object.entries(BODIES)) test(`${id}: every part is well formed, and the distant version is light`, () => {
   const count = (fine) => Object.entries(createParts(fine)).filter(([, g]) => g).reduce((sum, [name, g]) => {
     for (const key of ['position', 'normal']) assert.ok(g.getAttribute(key).array.every(Number.isFinite), `${name} has a broken ${key}`);
     g.computeBoundingBox();
@@ -27,6 +33,6 @@ test('every part of the car is well formed, and the distant version is light', (
     assert.ok(max.x < 1.05 && min.x > -1.05 && max.z < 2.4 && min.z > -2.4 && max.y < 1.45, `${name} sticks out of the car`);
     return sum + (g.index ? g.index.count : g.getAttribute('position').count) / 3 * (['tyre', 'rim', 'disc', 'caliper'].includes(name) ? 4 : 1);
   }, 0);
-  assert.ok(count(true) < 40000);
+  assert.ok(count(true) < 40000, `${count(true)} triangles`);
   assert.ok(count(false) < 6000);
 });

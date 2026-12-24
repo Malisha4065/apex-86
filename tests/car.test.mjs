@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCar, easeSteering, stepCar } from '../src/car/physics.js';
+import { CARS } from '../src/car/cars.js';
 import { createAutopilot } from '../src/car/autopilot.js';
 import { createLaps, formatTime } from '../src/game/laps.js';
 import { brands, STEP } from './helpers.mjs';
@@ -91,8 +92,8 @@ test('times read like a lap board', () => {
   assert.equal(formatTime(59.9996), '1:00.000');
 });
 
-test('a beginner using only the arrow keys can lap without hitting anything', () => {
-  const car = createCar(brands, brands.length - 40);
+for (const [id, make] of Object.entries(CARS)) test(`${id}: a beginner using only the arrow keys can lap without hitting anything`, () => {
+  const car = createCar(brands, brands.length - 40, 0, make);
   const laps = createLaps(brands.length, car.spot.s);
   const input = { steer: 0, throttle: 0, brake: 0, handbrake: false };
   let hits = 0;
@@ -117,5 +118,35 @@ test('a beginner using only the arrow keys can lap without hitting anything', ()
   }
   assert.equal(laps.finished, 1);
   assert.equal(hits, 0);
-  console.log(`arrow-key lap: ${formatTime(laps.last)}`);
+  console.log(`arrow-key lap, ${id}: ${formatTime(laps.last)}`);
+});
+
+// A flat, endless plain, so that only the car matters.
+const plain = { ...brands, surface: () => 'road', wallAt: () => 999, groundHeight: () => 0, locate: (x, z, out = {}) => Object.assign(out, { i: 0, t: 0, s: 0, tx: 0, tz: 1, offset: 0 }) };
+const at = (id, speed) => Object.assign(createCar(plain, 0, 0, CARS[id]), { speed, gear: 3 });
+const [K3, S23, T9] = ['kessler-k3', 'brenner-s23', 'falkner-t9'];
+
+test('the S23 turns best but runs out of speed, and the T9 leaps out of corners', () => {
+  const top = (id) => drive(at(id, 50), { throttle: 1 }, 30).speed * 3.6;
+  const turned = (id) => { const car = at(id, 30); const { travel } = car; return drive(car, { steer: 1, throttle: 0.6 }, 0.4).travel - travel; };
+  const leap = (id) => drive(at(id, 20), { throttle: 1 }, 2).speed;
+  assert.ok(top(S23) < top(K3) - 10 && top(S23) < top(T9) - 10, `${top(S23)} ${top(K3)} ${top(T9)}`);
+  assert.ok(turned(S23) > turned(K3) * 1.08 && turned(K3) > turned(T9) * 1.04, `${turned(S23)} ${turned(K3)} ${turned(T9)}`);
+  assert.ok(leap(T9) > leap(K3) + 1 && leap(T9) > leap(S23) + 1, `${leap(S23)} ${leap(K3)} ${leap(T9)}`);
+});
+
+test('lifting off in a corner swings the tail of the T9 only, and power catches it', () => {
+  for (const id of [K3, S23, T9]) {
+    const car = drive(at(id, 35), { steer: 1, throttle: 0.7 }, 0.8);
+    let most = 0;
+    // However long you stay off the power, it never spins.
+    drive(car, { steer: 1 }, 1.5, (c) => { most = Math.max(most, Math.abs(c.slide)); });
+    if (id === T9) assert.ok(most > 0.2 && most < 0.45, `slide angle ${most}`); else assert.ok(most < 0.1, `${id} slides by ${most}`);
+    drive(car, { steer: 0.2, throttle: 1 }, 0.7);
+    assert.ok(Math.abs(car.slide) < 0.06, `${id} is still sliding at ${car.slide}`);
+  }
+});
+
+test('the K3 keeps the most grip on kerbs and grass', () => {
+  for (const id of [S23, T9]) assert.ok(CARS[id].handling.rough < CARS[K3].handling.rough, id);
 });

@@ -4,6 +4,7 @@
 // and the car always settles at that angle instead of spinning.
 import { approach, clamp, ease, lerp, wrapAngle } from '../engine/maths.js';
 
+// The usual numbers. Each car in cars.js changes the ones that make it different.
 export const HANDLING = {
   topSpeed: 67, // m/s, about 240 km/h
   push: 11, // m/s² off the line
@@ -13,6 +14,10 @@ export const HANDLING = {
   tightest: 6.5, // turning circle radius at crawling speed
   driftSpeed: 13, // slowest speed that can start a drift
   gears: [15, 26, 38, 51, 69], // speed at the red line in each gear
+  turnIn: 9, // how quickly the nose follows the steering
+  driftAngle: 0.3, // how far the tail hangs out in a drift, in radians
+  rough: 1, // how much grip is left on kerbs, grass and gravel, next to the K3
+  liftOff: 0, // how far the tail swings out when you lift off in a corner
 };
 const SURFACE = {
   road: { grip: 1, push: 1, drag: 0 },
@@ -40,7 +45,7 @@ export function placeCar(car, s, offset = 0) {
     x: track.x[i] + track.tz[i] * offset,
     z: track.z[i] - track.tx[i] * offset,
     heading, travel: heading, speed: 0, slide: 0, sideForce: 0, pushForce: 0, yaw: 0,
-    drift: 0, drifting: false, driftSide: 0, driftIdle: 0,
+    drift: 0, drifting: false, driftSide: 0, driftIdle: 0, swing: 0,
     gear: 1, revs: 0.2, shifting: 0, climb: 0, airborne: false, surface: 'road',
     hit: 0, hitSide: 0, landed: 0, tow: 0, bump: 0, bumpSide: 0,
   });
@@ -123,14 +128,19 @@ export function stepCar(car, input, dt) {
   // --- cornering
   if (car.speed > 0.2) {
     const slow = Math.min(1, v / 7);
-    const grip = lerp(setup.grip, setup.driftGrip, car.drift) * ground.grip * (1 - 0.18 * brake + 0.05 * (1 - throttle));
-    const gripAngle = steer * 0.075;
-    const driftAngle = car.driftSide * (0.3 + 0.3 * Math.max(0, steer * car.driftSide));
+    const hold = ground.grip * (car.surface === 'road' ? 1 : setup.rough);
+    const grip = lerp(setup.grip, setup.driftGrip, car.drift) * hold * (1 - 0.18 * brake + 0.05 * (1 - throttle));
+    // Lifting off in a hard corner swings the tail, and power brings it back.
+    const load = clamp((Math.abs(car.sideForce) / setup.grip - 0.5) / 0.4, 0, 1);
+    const lifted = setup.liftOff && throttle < 0.3 && !car.drifting ? load * Math.abs(steer) : 0;
+    car.swing += (lifted - car.swing) * ease(lifted > car.swing ? 5 : 3, dt);
+    const gripAngle = steer * (0.075 + setup.liftOff * car.swing);
+    const driftAngle = car.driftSide * (setup.driftAngle + 0.3 * Math.max(0, steer * car.driftSide));
     const target = lerp(gripAngle, car.drifting ? driftAngle : gripAngle, car.drift) * slow;
     let side = grip * bite(slide / lerp(0.08, 0.52, car.drift)) * wheels;
     side = clamp(side, -(v * v) / setup.tightest, (v * v) / setup.tightest);
     const turn = side / Math.max(v, 1);
-    car.yaw = car.airborne ? car.yaw * (1 - dt) : clamp(turn + (target - slide) * lerp(9, 4.6, car.drift), -2.6, 2.6);
+    car.yaw = car.airborne ? car.yaw * (1 - dt) : clamp(turn + (target - slide) * lerp(setup.turnIn, 4.6, car.drift), -2.6, 2.6);
     car.travel = wrapAngle(car.travel + turn * dt);
     car.heading = wrapAngle(car.heading + car.yaw * dt);
     car.sideForce = side;

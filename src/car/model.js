@@ -5,45 +5,19 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp } from '../engine/maths.js';
 import { paint } from '../world/textures.js';
 import { CARS } from './cars.js';
-import * as kessler from './kessler.js';
+import { createAerial } from './bodywork.js';
+import { brenner } from './brenner.js';
+import { falkner } from './falkner.js';
+import { kessler } from './kessler.js';
 import { paintLivery } from './livery.js';
 
 // The shape of each car in cars.js.
-export const BODIES = { 'kessler-k3': kessler };
+export const BODIES = { 'kessler-k3': kessler, 'brenner-s23': brenner, 'falkner-t9': falkner };
 const CLOSE = 34; // metres within which an opponent gets the full detail
 const CLOSEST = 3; // and how many can have it at once
 
 // A plain picture of the wheel, for cars far away.
-const rimTexture = () => paint(256, 256, (ctx, w) => {
-  const c = w / 2;
-  ctx.fillStyle = '#14141c';
-  ctx.fillRect(0, 0, w, w);
-  ctx.strokeStyle = '#d9a83c';
-  ctx.lineWidth = 6.5;
-  // Crossed spokes, as on the wheels of the time.
-  for (let i = 0; i < 16; i += 1) {
-    for (const lean of [-0.24, 0.24]) {
-      const a = (i / 16) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.moveTo(c + Math.cos(a) * 26, c + Math.sin(a) * 26);
-      ctx.lineTo(c + Math.cos(a + lean) * 106, c + Math.sin(a + lean) * 106);
-      ctx.stroke();
-    }
-  }
-  ctx.lineWidth = 17;
-  ctx.strokeStyle = '#e8e9f0';
-  ctx.beginPath();
-  ctx.arc(c, c, 113, 0, 7);
-  ctx.stroke();
-  ctx.fillStyle = '#e2b34a';
-  ctx.beginPath();
-  ctx.arc(c, c, 30, 0, 7);
-  ctx.fill();
-  ctx.fillStyle = '#ff3d8b';
-  ctx.beginPath();
-  ctx.arc(c, c, 14, 0, 7);
-  ctx.fill();
-});
+const rimTexture = (id) => paint(256, 256, BODIES[id].paintRim);
 
 const tyreTexture = () => paint(1024, 128, (ctx, w, h) => {
   ctx.fillStyle = '#1c1b22';
@@ -68,14 +42,14 @@ const tyreTexture = () => paint(1024, 128, (ctx, w, h) => {
 const made = {};
 function carParts(id) {
   const body = BODIES[id];
-  made[id] ??= { fine: body.createParts(true), far: body.createParts(false), aerial: body.createAerial(), flame: createFlame() };
+  made[id] ??= { fine: body.createParts(true), far: body.createParts(false), aerial: createAerial(), flame: createFlame(body.flames) };
   return made[id];
 }
 
 // Fire from the exhaust: a tongue from each pipe that fades along its length.
-function createFlame() {
+function createFlame(pipes) {
   const outline = [[0.026, 0], [0.045, 0.07], [0.05, 0.16], [0.04, 0.3], [0.02, 0.48], [0, 0.62]].map(([r, z]) => new THREE.Vector2(r, z));
-  const g = mergeGeometries([-0.055, 0.055].map((x) => new THREE.LatheGeometry(outline, 12).rotateX(-Math.PI / 2).translate(x, 0, 0)));
+  const g = mergeGeometries(pipes.map((x) => new THREE.LatheGeometry(outline, 12).rotateX(-Math.PI / 2).translate(x, 0, 0)));
   const p = g.getAttribute('position');
   const colour = new Float32Array(p.count * 3);
   const [hot, warm, out] = ['#e88a30', '#d63c08', '#000000'].map((c) => new THREE.Color(c));
@@ -102,7 +76,7 @@ function carMaterials(environment) {
     tail: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
     tyre: new THREE.MeshLambertMaterial({ map: tyreTexture() }),
     rim: glossy({ vertexColors: true, roughness: 0.26, metalness: 0.75, envMapIntensity: 1.15, side: THREE.DoubleSide }),
-    rimFar: glossy({ map: rimTexture(), roughness: 0.35, metalness: 0.35 }),
+    rimFar: (id) => glossy({ map: rimTexture(id), roughness: 0.35, metalness: 0.35 }),
     disc: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
     flame: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
   };
@@ -113,18 +87,18 @@ const DISC = { cold: new THREE.Color('#54545f'), hot: new THREE.Color('#ff5a14')
 // The moving frame of a car: a body that leans, an aerial that whips, and four
 // wheels. `face` turns the right-hand wheels round, so both sides look outward.
 function createRig(id) {
-  const { AERIAL, PIPES } = BODIES[id];
+  const body = BODIES[id];
   const { size } = CARS[id];
   const root = new THREE.Group();
   root.rotation.order = 'YXZ';
   const chassis = new THREE.Group();
   const aerial = new THREE.Group();
-  aerial.position.set(...AERIAL);
+  aerial.position.set(...body.aerial);
   const pipes = new THREE.Group();
-  pipes.position.set(...PIPES);
+  pipes.position.set(...body.pipes);
   chassis.add(aerial, pipes);
   root.add(chassis);
-  const wheels = [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, z]) => [x * size.half, z * size.axle]).map(([x, z], i) => {
+  const wheels = [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, z]) => [x * (z < 0 ? size.rear ?? size.half : size.half), z * size.axle]).map(([x, z], i) => {
     const hub = new THREE.Group();
     hub.position.set(x, size.wheel, z);
     hub.rotation.order = 'YXZ';
@@ -153,7 +127,7 @@ export function createCarModel(environment, { car, number, livery }) {
     parent.add(mesh);
     return mesh;
   };
-  add(rig.chassis, fine.paint, materials.lacquer(paintLivery(number, livery, BODIES[car].BADGES, 2)), { shadow: true });
+  add(rig.chassis, fine.paint, materials.lacquer(paintLivery(number, livery, BODIES[car], 2)), { shadow: true });
   add(rig.chassis, fine.solid, materials.solid, { shadow: true });
   for (const name of ['chrome', 'glow', 'tail']) add(rig.chassis, fine[name], materials[name]);
   // After skid marks, before smoke.
@@ -207,7 +181,7 @@ export function createFleet(environment, drivers) {
       },
       away: {
         body: [many(far.solid, materials.solid, all), many(far.glow, materials.glow, all), many(far.glass, materials.glassFar, all)],
-        tail: many(far.tail, materials.tail, all), tyre: many(far.tyre, materials.tyre, all * 4), rim: many(far.rim, materials.rimFar, all * 4),
+        tail: many(far.tail, materials.tail, all), tyre: many(far.tyre, materials.tyre, all * 4), rim: many(far.rim, materials.rimFar(id), all * 4),
       },
     };
   };
@@ -223,7 +197,7 @@ export function createFleet(environment, drivers) {
 
   const models = drivers.map(({ car, number, livery }) => {
     const rig = createRig(car);
-    const shell = new THREE.Mesh(kits[car].far.paint, materials.paint(paintLivery(number, livery, BODIES[car].BADGES, 1.1)));
+    const shell = new THREE.Mesh(kits[car].far.paint, materials.paint(paintLivery(number, livery, BODIES[car], 1.1)));
     rig.chassis.add(shell);
     group.add(rig.root);
     const state = { glow: 0, heat: [0, 0], flame: 0 };

@@ -1,7 +1,9 @@
 // Everything you hear. Two volumes, music and effects, feed one limiter.
 import { clamp, ease } from '../engine/maths.js';
+import { CARS } from '../car/cars.js';
+import { ENGINES } from './engines.js';
 import { createJukebox } from './jukebox.js';
-import { LAYERS, layerMix, rpmOf, tyreMix } from './mix.js';
+import { layerMix, rpmOf, tyreMix } from './mix.js';
 import { RATE, blowOff, clampRate, crash, engineLoop, kerbLoop, looseLoop, squealLoop, windLoop } from './synth.js';
 import clickUrl from './files/click.ogg';
 import confirmUrl from './files/confirm.ogg';
@@ -22,7 +24,7 @@ const RACE_LIST = ['city', 'house', 'house'];
 export function createSound(volumes) {
   // Painted ahead of time, one per idle moment, so the first press doesn't stall.
   const recipes = {
-    ...Object.fromEntries(LAYERS.map((rpm) => [`engine${rpm}`, () => engineLoop(rpm)])),
+    ...Object.fromEntries(Object.entries(ENGINES).flatMap(([name, engine]) => engine.layers.map((rpm) => [`${name}${rpm}`, () => engineLoop(rpm, engine)]))),
     squeal: squealLoop, gravel: () => looseLoop(420, 3), grass: () => looseLoop(60, 4), kerb: kerbLoop, wind: windLoop, blow: blowOff,
     ...Object.fromEntries([1, 2, 3].map((s) => [`crash${s}`, () => crash(s, 1)])),
     ...Object.fromEntries([4, 5, 6].map((s) => [`bump${s}`, () => crash(s, 0.25)])),
@@ -69,7 +71,8 @@ export function createSound(volumes) {
   }
   const ready = () => ctx?.state === 'running';
 
-  function engineVoice(pitch) {
+  // An engine that can be swapped for another make's.
+  function engineVoice() {
     const side = ctx.createStereoPanner();
     side.connect(out.world);
     const loud = gainNode(0, side);
@@ -77,13 +80,23 @@ export function createSound(volumes) {
     tone.type = 'lowpass';
     tone.Q.value = 0.8;
     tone.connect(loud);
-    const loops = kit.engine.map((b) => looping(b, tone));
+    let loops = [];
+    let engine = null;
     return {
-      pitch, side, loud, squeal: null,
+      pitch: 1, side, loud, squeal: null,
+      get engine() { return engine; },
+      use(car) {
+        const wanted = ENGINES[CARS[car].engine];
+        if (wanted === engine) return;
+        engine = wanted;
+        for (const { source, gain } of loops) { glide(gain, 0, 0.02); source.stop(ctx.currentTime + 0.15); }
+        loops = kit.engines[CARS[car].engine].map((b) => looping(b, tone));
+      },
       set(revs, throttle, volume, shiftRate = 1) {
-        const rpm = rpmOf(revs) * pitch;
-        const mix = layerMix(rpm);
-        loops.forEach((l, i) => { glide(l.gain, mix[i]); glide(l.rate, clampRate((rpm / LAYERS[i]) * shiftRate), 0.02); });
+        const { layers } = engine;
+        const rpm = rpmOf(revs, engine.revs) * this.pitch;
+        const mix = layerMix(rpm, layers);
+        loops.forEach((l, i) => { glide(l.gain, mix[i]); glide(l.rate, clampRate((rpm / layers[i]) * shiftRate), 0.02); });
         glide(tone.frequency, 500 + 1700 * revs + 5200 * throttle * (0.35 + 0.65 * revs), 0.05);
         glide(loud.gain, volume, 0.04);
       },
@@ -102,18 +115,18 @@ export function createSound(volumes) {
     const effects = gainNode(volumes.effects ** 2, limiter);
     out = { master, effects, world: gainNode(0, effects), music: gainNode(volumes.music ** 2, limiter) };
     kit = {
-      engine: LAYERS.map((rpm) => buffer(`engine${rpm}`)),
+      engines: Object.fromEntries(Object.entries(ENGINES).map(([name, { layers }]) => [name, layers.map((rpm) => buffer(`${name}${rpm}`))])),
       ...Object.fromEntries(['squeal', 'gravel', 'grass', 'kerb', 'wind', 'blow'].map((name) => [name, buffer(name)])),
       crash: [1, 2, 3].map((s) => buffer(`crash${s}`)), bump: [4, 5, 6].map((s) => buffer(`bump${s}`)),
     };
-    mine = { engine: engineVoice(1), boost: 0, last: { throttle: 0, gear: 1 } };
+    mine = { engine: engineVoice(), boost: 0, last: { throttle: 0, gear: 1 } };
     for (const name of ['squeal', 'gravel', 'grass', 'kerb', 'wind']) mine[name] = looping(kit[name], out.world);
     const whistle = ctx.createOscillator();
     mine.whistle = { rate: whistle.frequency, gain: gainNode(0, out.world) };
     whistle.connect(mine.whistle.gain);
     whistle.start();
     voices = Array.from({ length: VOICES }, () => {
-      const voice = engineVoice(1);
+      const voice = engineVoice();
       voice.squeal = looping(kit.squeal, voice.side);
       voice.entry = null;
       return voice;
@@ -169,18 +182,20 @@ export function createSound(volumes) {
     osc.stop(t + length + 0.02);
   }
 
-  function updateMine(car, input, dt) {
+  function updateMine({ car, who, input }, dt) {
     const { throttle } = input;
     const { last } = mine;
     const revs = car.revs;
-    mine.boost += ((throttle > 0.3 ? throttle * clamp((revs - 0.3) / 0.4, 0, 1) : 0) - mine.boost) * ease(throttle > 0.3 ? 2.6 : 9, dt);
-    if (throttle < 0.2 && last.throttle >= 0.2 && mine.boost > 0.45) shot(kit.blow, 0.5 * mine.boost);
-    if (car.gear > last.gear && mine.boost > 0.4) shot(kit.blow, 0.2 * mine.boost, 1.35);
+    mine.engine.use(who.car);
+    const { turbo } = mine.engine.engine;
+    mine.boost += ((turbo && throttle > 0.3 ? throttle * clamp((revs - 0.3) / 0.4, 0, 1) : 0) - mine.boost) * ease(throttle > 0.3 ? 2.6 : 9, dt);
+    if (turbo && throttle < 0.2 && last.throttle >= 0.2 && mine.boost > 0.45) shot(kit.blow, turbo.blow * mine.boost, turbo.pitch);
+    if (turbo && car.gear > last.gear && mine.boost > 0.4) shot(kit.blow, 0.4 * turbo.blow * mine.boost, 1.35 * turbo.pitch);
     last.throttle = throttle;
     last.gear = car.gear;
     mine.engine.set(revs, car.shifting ? 0.1 : throttle, (car.shifting ? 0.3 : 0.42 + 0.42 * throttle) * (0.75 + 0.25 * revs));
     glide(mine.whistle.rate, 2300 + 4300 * mine.boost * (0.6 + 0.4 * revs), 0.06);
-    glide(mine.whistle.gain.gain, 0.02 * mine.boost ** 2, 0.06);
+    glide(mine.whistle.gain.gain, (turbo?.whistle ?? 0) * mine.boost ** 2, 0.06);
     const tyres = tyreMix(car, input);
     const speed = Math.abs(car.speed);
     glide(mine.squeal.gain, 0.5 * tyres.squeal ** 0.8);
@@ -205,7 +220,7 @@ export function createSound(volumes) {
     for (const r of near) {
       if (voices.some((v) => v.entry === r.entry)) continue;
       const free = voices.find((v) => !v.entry);
-      if (free) { free.entry = r.entry; free.pitch = 0.93 + (Number(r.entry.who.number) % 7) * 0.022; }
+      if (free) { free.entry = r.entry; free.use(r.entry.who.car); free.pitch = 0.93 + (Number(r.entry.who.number) % 7) * 0.022; }
     }
     const me = race.player.car;
     for (const v of voices) {
@@ -235,7 +250,7 @@ export function createSound(volumes) {
       // Behind the menus the race is only a murmur, and paused it is silent.
       glide(out.world.gain, { drive: 0.8, title: 0.12, choose: 0.12, results: 0.2 }[screen] ?? 0, 0.08);
       if (screen === 'pause') return;
-      updateMine(race.player.car, race.player.input, dt);
+      updateMine(race.player, dt);
       updateOthers(race, camera);
       if (screen === 'drive' && race.lights > lamps) tone(440, 0.22, 0.16);
       lamps = race.lights;

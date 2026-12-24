@@ -87,31 +87,38 @@ Labels are Feature, Improvement and Bug. Epic is only for the five above.
   Everything uses its ground height, so the car and the scenery always agree.
 - `src/car/`: `cars.js` lists the cars and how each one drives. `physics.js` is
   the handling, with its usual numbers at the top.
-  `kessler.js` is the shape of the Kessler K3, made with the building blocks in
-  `shapes.js`; `livery.js` paints it and `model.js` puts it together. Each car
-  has a detailed version for nearby cars and a simple one for the rest.
+  `kessler.js`, `brenner.js` and `falkner.js` hold the shape of each car.
+  `bodywork.js` turns that into a body, cabin and interior, using `wheels.js`
+  and the building blocks in `shapes.js`; `livery.js` paints it and `model.js`
+  puts it together. Each car has a detailed version for nearby cars (under
+  40,000 triangles) and a simple one for the rest (under 6,000).
   `visual.js` moves the body, `effects.js` is smoke, sparks and skids.
   `autopilot.js` drives for the tests and `apex.run`.
 - `src/race/`: `race.js` is the rules, the drivers and the difficulty levels,
   `driver.js` how an opponent thinks, `pace.js` how fast each corner can be
   taken, `contact.js` cars touching, `liveries.js` the paint.
-- `src/audio/`: `synth.js` makes the engine, tyre and crash sounds in code,
+- `src/audio/`: `engines.js` describes how each engine sounds, `synth.js`
+  makes the engine, tyre and crash sounds in code,
   `mix.js` decides how loud each one is, `sound.js` plays them and the music,
   `jukebox.js` keeps the music going when a track fails to load.
   Files in `files/` must be CC0 or similar, and listed in `CREDITS.md`.
 - `src/world/`: road, scenery, sky, and textures painted in code.
 - `src/game/`: camera, controls, laps and the on-screen display. `chooser.js` is
   the car and circuit screen, `store.js` is what the game remembers.
-- To add a car: list it in `cars.js`, add its shape to `BODIES` in `model.js`,
-  and give it to a few drivers in `FIELD` in `race.js`. To add a circuit: list
+- To add a car: list it in `cars.js` with its handling, make its shape and add
+  it to `BODIES` in `model.js`, give it an engine in `engines.js`, and give it to
+  a few drivers in `FIELD` in `race.js`. Give each car a clear strength and
+  weakness, but keep lap times within a second of the others; the tests check.
+  Search the web for its name first, in case it is a real maker or means
+  something unpleasant. To add a circuit: list
   it in `circuits.js`, with its data in `<id>.json`.
 - `tools/`: the track builder and the play-test. See `tools/README.md`.
 
-Opponents drive the same car as the player and only differ in how hard they
+Opponents drive the same cars as the player can, and only differ in how hard they
 push. Don't give them extra speed or grip.
 
 Keep `track.js`, `circuits.js`, `cars.js`, `physics.js`, `autopilot.js`,
-`laps.js`, `store.js`, `synth.js`, `mix.js`, `jukebox.js` and all of
+`laps.js`, `store.js`, `engines.js`, `synth.js`, `mix.js`, `jukebox.js` and all of
 `src/race/` free of graphics, so the tests can run them.
 
 ## This repository is public

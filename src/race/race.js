@@ -13,14 +13,14 @@ const HOLD = { throttle: 0, brake: 0, steer: 0, handbrake: false };
 
 // Quickest first. Made-up drivers, each with a style and a car of their own.
 export const FIELD = [
-  { name: 'Rita Falcone', short: 'FAL', number: '1', car: 'kessler-k3', skill: 1.0, bold: 0.75, nerve: 0.9 },
+  { name: 'Rita Falcone', short: 'FAL', number: '1', car: 'brenner-s23', skill: 1.0, bold: 0.75, nerve: 0.9 },
   { name: 'Sven Holt', short: 'HOL', number: '7', car: 'kessler-k3', skill: 0.985, bold: 0.45, nerve: 0.95 },
-  { name: 'Dex Marlowe', short: 'MAR', number: '22', car: 'kessler-k3', skill: 0.97, bold: 1, nerve: 0.45 },
-  { name: 'Kenji Mori', short: 'MOR', number: '34', car: 'kessler-k3', skill: 0.955, bold: 0.6, nerve: 0.8 },
-  { name: 'Bea Thorne', short: 'THO', number: '11', car: 'kessler-k3', skill: 0.94, bold: 0.85, nerve: 0.65 },
+  { name: 'Dex Marlowe', short: 'MAR', number: '22', car: 'falkner-t9', skill: 0.97, bold: 1, nerve: 0.45 },
+  { name: 'Kenji Mori', short: 'MOR', number: '34', car: 'brenner-s23', skill: 0.955, bold: 0.6, nerve: 0.8 },
+  { name: 'Bea Thorne', short: 'THO', number: '11', car: 'falkner-t9', skill: 0.94, bold: 0.85, nerve: 0.65 },
   { name: 'Lou Castell', short: 'CAS', number: '58', car: 'kessler-k3', skill: 0.928, bold: 0.3, nerve: 0.75 },
-  { name: 'Mika Ranta', short: 'RAN', number: '40', car: 'kessler-k3', skill: 0.915, bold: 0.9, nerve: 0.4 },
-  { name: 'Tomas Vidal', short: 'VID', number: '15', car: 'kessler-k3', skill: 0.9, bold: 0.5, nerve: 0.6 },
+  { name: 'Mika Ranta', short: 'RAN', number: '40', car: 'falkner-t9', skill: 0.915, bold: 0.9, nerve: 0.4 },
+  { name: 'Tomas Vidal', short: 'VID', number: '15', car: 'brenner-s23', skill: 0.9, bold: 0.5, nerve: 0.6 },
   { name: 'Gus Pellew', short: 'PEL', number: '63', car: 'kessler-k3', skill: 0.885, bold: 0.35, nerve: 0.5 },
 ];
 // How hard the others drive. Their cars are always the same as yours.
@@ -31,8 +31,9 @@ export const gridSpot = (track, place) => ({ s: track.length - 8.6 - place * 8, 
 
 const paces = new WeakMap();
 export function createRace(track, { laps = 3, best = null, seed = 1, field = FIELD, level = 'normal', rolling = false, car: yours = 'kessler-k3' } = {}) {
-  if (!paces.has(track)) paces.set(track, createPace(track));
-  const pace = paces.get(track);
+  if (!paces.has(track)) paces.set(track, {});
+  const known = paces.get(track);
+  const paceFor = (id) => (known[id] ??= createPace(track, CARS[id].handling));
   const random = createRandom(seed);
   // Shuffle the grid slightly, so no two races start the same. You start last.
   const grid = field.map((who) => ({ who, at: who.skill + (random() - 0.5) * 0.035 })).sort((a, b) => b.at - a.at).map((g) => g.who);
@@ -42,7 +43,7 @@ export function createRace(track, { laps = 3, best = null, seed = 1, field = FIE
     return {
       who, car, player: Boolean(who.player), grid: place + 1, place: place + 1, input: HOLD,
       laps: createLaps(track.length, car.spot.s, who.player ? best : null),
-      driver: who.player ? null : createDriver(track, pace, { ...who, skill: who.skill * LEVELS[level], seed: seed * 97 + place * 13 }),
+      driver: who.player ? null : createDriver(track, paceFor(who.car), { ...who, skill: who.skill * LEVELS[level], seed: seed * 97 + place * 13 }),
       time: null, stuck: 0, justFinished: false, lapped: false,
     };
   });
@@ -106,7 +107,7 @@ export function createRace(track, { laps = 3, best = null, seed = 1, field = FIE
     entries.forEach((e, n) => {
       if (e.player && !autoPlayer && e.time === null) e.input = controls;
       else {
-        const driver = e.driver ?? (e.auto ??= createDriver(track, pace, autoPlayer ?? { skill: 0.86, bold: 0.2, nerve: 1, seed: 5 }));
+        const driver = e.driver ?? (e.auto ??= createDriver(track, paceFor(yours), autoPlayer ?? { skill: 0.86, bold: 0.2, nerve: 1, seed: 5 }));
         e.input = driver.drive(e.car, nearby[n], { trim: e.time !== null ? 0.72 : e.player ? 1 : trimFor(e), sinceStart: rolling ? 99 : race.clock }, dt);
       }
       stepCar(e.car, e.input, dt);

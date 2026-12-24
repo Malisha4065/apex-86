@@ -35,31 +35,30 @@ function ring(input, hz, q, gain, out, loops = true) {
 
 const noise = (n, random) => Float32Array.from({ length: n }, () => random() * 2 - 1);
 
-// One loop of a five-cylinder turbo engine at a steady speed: uneven bangs,
-// ringing through an exhaust.
-export function engineLoop(rpm, seed = 86) {
+// One loop of an engine at a steady speed: a bang from each cylinder in turn,
+// ringing through an exhaust. The engines are described in engines.js.
+export function engineLoop(rpm, { timing, force, fade: length, hiss, pipes, drive }, seed = 86) {
   const random = createRandom(seed + rpm);
-  const cycle = (120 / rpm) * RATE; // two turns of the crank fire all five
+  const cycle = (120 / rpm) * RATE; // two turns of the crank fire every cylinder
   const cycles = Math.max(8, Math.round(RATE / cycle));
   const n = Math.round(cycle * cycles);
   const bangs = new Float32Array(n);
-  const timing = [0, 0.018, -0.022, 0.026, -0.012];
-  const force = [1, 0.82, 1.12, 0.78, 1.05];
-  const fade = Math.min(0.0032 * RATE, cycle / 9);
+  const cylinders = timing.length;
+  const fade = Math.min(length * RATE, (cycle * 5) / (cylinders * 9));
   for (let c = 0; c < cycles; c += 1) {
-    for (let k = 0; k < 5; k += 1) {
-      const start = Math.round((c + (k + timing[k]) / 5) * cycle);
+    for (let k = 0; k < cylinders; k += 1) {
+      const start = Math.round((c + (k + timing[k]) / cylinders) * cycle);
       const strength = force[k] * (0.88 + random() * 0.24);
       for (let j = 0; j < fade * 6; j += 1) {
         const shape = (1 - Math.exp(-j / 12)) * Math.exp(-j / fade);
-        bangs[(((start + j) % n) + n) % n] += strength * shape * (1 + (random() * 2 - 1) * 0.55);
+        bangs[(((start + j) % n) + n) % n] += strength * shape * (1 + (random() * 2 - 1) * hiss);
       }
     }
   }
   const out = bangs.map((v) => v * 0.3);
-  for (const [hz, q, gain] of [[95, 1.1, 1.5], [230, 1.8, 1.3], [520, 2.4, 1.1], [1150, 2.6, 0.9], [2300, 1.8, 0.55], [3900, 1.4, 0.25]]) ring(bangs, hz, q, gain, out);
+  for (const [hz, q, gain] of pipes) ring(bangs, hz, q, gain, out);
   // Overdriven, for the rasp.
-  const hot = level(out, 0.5);
+  const hot = level(out, drive);
   return level(hot, 0.26);
 }
 
