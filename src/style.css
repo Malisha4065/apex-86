@@ -60,7 +60,6 @@ button:hover, button:focus-visible { background: #e0246f; transform: skewX(-9deg
 button.quiet { background: var(--navy); box-shadow: none; font-size: 1.1rem; padding: 10px 30px; }
 .keys { list-style: none; padding: 0; margin-top: 12px; display: grid; gap: 7px; }
 kbd { display: inline-block; min-width: 30px; text-align: center; margin-right: 6px; padding: 2px 8px; font: 700 .9rem system-ui, sans-serif; color: var(--ink); background: var(--cream); border-radius: 4px; box-shadow: 0 3px 0 rgb(0 0 0 / .45); }
-.pad { font-size: .92rem; opacity: .9; max-width: 34em; }
 .row { display: flex; flex-wrap: wrap; gap: 22px; align-items: center; }
 fieldset { border: 0; padding: 0; margin-top: 6px; display: flex; align-items: center; gap: 8px; }
 legend { float: left; margin-right: 8px; font-weight: 700; }
@@ -93,7 +92,10 @@ td { padding: 5px 20px; background: rgb(28 36 102 / .85); }
 tr.you td { background: var(--pink); font-weight: 700; }
 td:nth-child(n + 3), th:nth-child(n + 3) { text-align: right; }
 a { color: inherit; }
-.credit { position: absolute; bottom: 16px; font-size: .85rem; opacity: .85; }
+/* The credit has a row of its own at the bottom, so nothing lands on top of it. */
+#title { padding-block: 16px; overflow-y: auto; justify-content: safe center; }
+#title h1, .credit { margin-top: auto; }
+.credit { font-size: .85rem; opacity: .85; }
 #pause { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: rgb(20 14 48 / .7); }
 h2 { font: italic 900 3.4rem var(--heavy); text-shadow: 0 5px 0 var(--pink); }
 #loading { display: grid; place-items: center; font: italic 900 1.6rem var(--heavy); }
@@ -101,5 +103,5 @@ h2 { font: italic 900 3.4rem var(--heavy); text-shadow: 0 5px 0 var(--pink); }
 @media (max-width: 760px) { #map { width: 110px; height: 110px; } #speed { font-size: 3.2rem; } #times div { min-width: 160px; } #place { font-size: 4.4rem; } }
 @media (min-width: 701px) { #choose .row { position: sticky; bottom: 0; } }
 @media (max-height: 640px) { #tower { display: none; } }
-@media (max-height: 700px) { #choose h2 { font-size: 2.2rem; } }
+@media (max-height: 700px) { #choose h2 { font-size: 2.2rem; } #title { gap: 11px; } h1 { font-size: clamp(3rem, min(10vw, 15vh), 8.2rem); } }
 @media (prefers-reduced-motion: reduce) { #corner.show, #message { animation-timing-function: steps(1); } #rescue { animation: none; } }
