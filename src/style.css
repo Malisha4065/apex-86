@@ -20,7 +20,7 @@ body:not([data-screen="drive"], [data-screen="pause"]) #hud, body:not([data-scre
 #message { position: absolute; top: 32%; width: 100%; text-align: center; font-size: clamp(2rem, 6vw, 4.4rem); line-height: 1; color: var(--cream); text-shadow: 0 5px 0 var(--ink); animation: punch .28s ease-out; }
 #message.good { color: #ffcf3a; }
 #message.bad { color: #ff5c5c; }
-#rescue { position: absolute; top: 40%; left: 50%; width: max-content; padding: 8px 26px; font-size: clamp(1.1rem, 2.4vw, 1.9rem); color: #ffcf3a; background: rgb(20 14 48 / .82); border-left: 6px solid var(--pink); transform: translateX(-50%) skewX(-9deg); animation: blink .9s infinite; }
+#rescue { position: absolute; top: 8%; left: 50%; width: max-content; padding: 8px 26px; font-size: clamp(1.1rem, 2.4vw, 1.9rem); color: #ffcf3a; background: rgb(20 14 48 / .82); border-left: 6px solid var(--pink); transform: translateX(-50%) skewX(-9deg); animation: blink .9s infinite; }
 #rescue[hidden] { display: none; }
 #rescue kbd { margin: 0 .2em; font-size: 1em; font-style: normal; }
 @keyframes blink { 0%, 60% { opacity: 1; } 75%, 90% { opacity: .1; } 100% { opacity: 1; } }
