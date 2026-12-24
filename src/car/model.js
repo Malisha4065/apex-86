@@ -305,8 +305,8 @@ function createShell() {
 }
 
 // Corners of the cabin: [x, y, z] at the base and at the roof line.
-const CABIN = { base: { hw: 0.735, y: 0.9, front: 0.66, back: -1.52 }, roof: { hw: 0.565, y: 1.335, front: -0.08, back: -1.0 } };
-function createCabin() {
+export const CABIN = { base: { hw: 0.735, y: 0.9, front: 0.66, back: -1.52 }, roof: { hw: 0.565, y: 1.335, front: -0.08, back: -1.0 } };
+export function createCabin() {
   const { base: b, roof: r } = CABIN;
   const low = { fl: [b.hw, b.y - 0.02, b.front], fr: [-b.hw, b.y - 0.02, b.front], bl: [b.hw, b.y, b.back], br: [-b.hw, b.y, b.back] };
   const high = { fl: [r.hw, r.y, r.front], fr: [-r.hw, r.y, r.front], bl: [r.hw, r.y, r.back], br: [-r.hw, r.y, r.back] };
@@ -353,7 +353,8 @@ function createCabin() {
   for (let i = 0; i < p.count; i += 1) {
     const u = p.getX(i) * 2;
     const v = p.getZ(i) * 2;
-    const dome = (1 - u * u) * 0.035 + (1 - v * v) * 0.02;
+    // Level at all four edges, so it meets the panels below without a gap.
+    const dome = (1 - u * u) * (1 - v * v) * 0.05;
     const z = lerp(r.back, r.front, (v + 1) / 2);
     p.setXYZ(i, u * r.hw, r.y + dome, z);
     uv.setXY(i, ...sheet('top', (z - BACK) / LONG, (u * r.hw) / WIDE + 0.5));
@@ -368,7 +369,7 @@ function createCabin() {
     panel(faces.right, [[0.58, 0.1], [0.8, 0.1], [0.9, 0.9], [0.62, 0.9]], 0.006), panel(faces.right, [[0.1, 0.1], [0.545, 0.1], [0.56, 0.9], [0.06, 0.9]], 0.006),
   ];
   const strip = panel(faces.front, [[0.055, 0.76], [0.945, 0.76], [0.945, 0.95], [0.055, 0.95]], 0.012, (_, [u, v]) => [(u - 0.055) / 0.89, (v - 0.76) / 0.19]);
-  return { shell: mergeGeometries(shell), glass: mergeGeometries(glass), strip };
+  return { roof, shell: mergeGeometries(shell), glass: mergeGeometries(glass), strip };
 }
 
 const box = (w, h, d, x, y, z, turn = 0) => new THREE.BoxGeometry(w, h, d).rotateX(turn).translate(x, y, z).toNonIndexed();
