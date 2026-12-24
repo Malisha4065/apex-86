@@ -103,5 +103,5 @@ h2 { font: italic 900 3.4rem var(--heavy); text-shadow: 0 5px 0 var(--pink); }
 @media (max-width: 760px) { #map { width: 110px; height: 110px; } #speed { font-size: 3.2rem; } #times div { min-width: 160px; } #place { font-size: 4.4rem; } }
 @media (min-width: 701px) { #choose .row { position: sticky; bottom: 0; } }
 @media (max-height: 640px) { #tower { display: none; } }
-@media (max-height: 700px) { #choose h2 { font-size: 2.2rem; } #title { gap: 11px; } h1 { font-size: clamp(3rem, min(10vw, 15vh), 8.2rem); } }
+@media (max-height: 700px) { #choose h2 { font-size: 2.2rem; } #title { gap: 11px; } .keys { gap: 5px; } h1 { font-size: clamp(3rem, min(10vw, 15vh), 8.2rem); } }
 @media (prefers-reduced-motion: reduce) { #corner.show, #message { animation-timing-function: steps(1); } #rescue { animation: none; } }

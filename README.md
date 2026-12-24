@@ -39,6 +39,8 @@ each circuit.
 | Steer | Left, Right or A, D | Left stick |
 | Drift | Tap Space while turning | A |
 | Change camera | C | Y |
+| See the front of your car | Hold V | Hold the right stick back |
+| See the side of your car | Hold B | Hold the right stick left or right |
 | Car and circuit (title screen) | C | Y |
 | Back on track | R | B |
 | Pause | Esc | Start |

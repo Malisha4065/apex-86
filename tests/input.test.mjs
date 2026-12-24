@@ -41,3 +41,25 @@ test('a gamepad drives, and holding a button counts as one press', () => {
   assert.deepEqual(taps, ['pause']);
   pads = [];
 });
+
+test('holding V, B or the right stick looks at your car, and letting go stops', () => {
+  const input = createInput(() => {});
+  assert.equal(input.look(), null);
+  press('KeyB');
+  assert.equal(input.look(), 'side');
+  press('KeyV');
+  assert.equal(input.look(), 'front');
+  release('KeyV');
+  release('KeyB');
+  assert.equal(input.look(), null);
+  const pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: [] };
+  pads = [pad];
+  for (const [x, y, wanted] of [[0.1, 0.2, null], [0.2, 0.9, 'front'], [-0.9, 0.3, 'left'], [0.9, -0.3, 'right'], [0, -1, null]]) {
+    pad.axes[2] = x;
+    pad.axes[3] = y;
+    assert.equal(input.look(), wanted);
+  }
+  pads = [{ ...pad, axes: [0, 0] }]; // a pad without a right stick
+  assert.equal(input.look(), null);
+  pads = [];
+});

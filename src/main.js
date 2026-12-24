@@ -105,6 +105,7 @@ function start(choice, data) {
   let clock = 0;
   let wrongWay = 0;
   let snap = true;
+  let peek = null; // the view of your own car that is being held, if any
   let placed = { now: 0, since: 0, told: 0 };
   let refresh = 0;
 
@@ -295,7 +296,10 @@ function start(choice, data) {
     const { car, laps } = race.player;
     const moving = screen !== 'pause';
     if (screen !== 'drive' && screen !== 'pause') chase.showOff(car, dt, screen === 'choose' ? 1.7 : 0);
-    else chase.update(car, moving ? dt : 0, { snap });
+    else {
+      if (moving) peek = input.look();
+      chase.update(car, moving ? dt : 0, { snap, look: peek, others: race.entries.filter((e) => e.car !== car).map((e) => e.car) });
+    }
     snap = false;
     if (moving) {
       const calm = Math.min(dt, 1 / 30);
@@ -305,7 +309,7 @@ function start(choice, data) {
         const near = Math.hypot(entry.car.x - camera.position.x, entry.car.z - camera.position.z) < 120;
         if (near) effects.update(entry.car, entry.input, calm, 0.4);
       }
-      effects.frame(car, dt, screen === 'drive');
+      effects.frame(car, dt, screen === 'drive' && !peek);
     }
     if (fleet.group.visible) fleet.sync(camera);
     circuit.userData.setLights(race.lights);

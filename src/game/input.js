@@ -3,7 +3,7 @@ import { easeSteering } from '../car/physics.js';
 import { approach, clamp } from '../engine/maths.js';
 
 const KEYS = {
-  ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'drift',
+  ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'drift', KeyV: 'front', KeyB: 'side',
 };
 const TAPS = { KeyR: 'reset', KeyC: 'camera', Escape: 'pause', KeyP: 'pause', Enter: 'start', KeyM: 'mute' };
 const PAD_TAPS = { 1: 'reset', 3: 'camera', 9: 'pause', 0: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
@@ -40,6 +40,17 @@ export function createInput(onTap, driving = () => true) {
     return pad;
   }
 
+  // Which look at your own car is being held: its front, or a side of it. The
+  // right stick picks the left or right side, the key leaves that to the camera.
+  function look() {
+    const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p?.connected && p.mapping === 'standard');
+    const [x, y] = [pad?.axes[2] ?? 0, pad?.axes[3] ?? 0];
+    if (held.has('front') || (y > 0.5 && y > Math.abs(x))) return 'front';
+    if (held.has('side')) return 'side';
+    if (Math.abs(x) > 0.5) return x < 0 ? 'left' : 'right';
+    return null;
+  }
+
   function read(speed, dt) {
     const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p?.connected && p.mapping === 'standard');
     if (state.device === 'pad' && pad) {
@@ -58,5 +69,5 @@ export function createInput(onTap, driving = () => true) {
     state.handbrake = held.has('drift');
     return state;
   }
-  return { poll, read, state, release() { held.clear(); Object.assign(state, { steer: 0, throttle: 0, brake: 0, handbrake: false }); } };
+  return { poll, read, look, state, release() { held.clear(); Object.assign(state, { steer: 0, throttle: 0, brake: 0, handbrake: false }); } };
 }
