@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { clamp, ease } from '../engine/maths.js';
 
+const MOST_ROLL = 0.24; // about 14 degrees: however hard the knocks, the car never looks like tipping over
+
 const spring = () => ({ at: 0, speed: 0 });
 function pull(s, target, stiffness, damping, dt) {
   s.speed += ((target - s.at) * stiffness - s.speed * damping) * dt;
@@ -62,6 +64,7 @@ export function createCarVisual(model) {
     const rough = car.surface === 'grass' || car.surface === 'gravel' ? 0.02 : car.surface === 'kerb' ? 0.012 : 0.0015;
     const buzz = clamp(Math.abs(car.speed) / 20, 0, 1) * rough;
     pull(roll, clamp(car.sideForce * 0.0072, -0.145, 0.145), 125, 11, dt);
+    if (Math.abs(roll.at) > MOST_ROLL) { roll.at = Math.sign(roll.at) * MOST_ROLL; roll.speed = 0; }
     pull(dive, clamp(car.pushForce * -0.0062, -0.08, 0.115), 115, 10.5, dt);
     // In the air the wheels hang down, and a landing sinks the body onto them.
     pull(bounce, car.airborne ? 0.05 : 0, 170, 10, dt);

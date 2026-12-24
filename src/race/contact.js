@@ -8,6 +8,7 @@ import { settleCar } from '../car/physics.js';
 const REACH = 1.15; // the furthest from the middle that a knock can twist a car
 const BOUNCE = 0.2;
 const RUB = 3; // m/s: anything gentler only pushes the cars apart, so rubbing steers nobody off line
+const AGAIN = 1.5; // m/s more than that before cars that already touch feel a new knock
 
 function setVelocity(car, vx, vz) {
   const speed = Math.hypot(vx, vz);
@@ -93,8 +94,9 @@ function touch(a, b) {
     twist(a, armA, -1);
     twist(b, armB, 1);
   }
-  // A long rub is only felt when it starts, not again on every step.
-  const rubbing = closing <= RUB && a.rub > 0 && b.rub > 0;
+  // One long push is only felt when it starts, not again on every step. Cars that
+  // lean hard on each other keep closing at just over RUB, so allow for that.
+  const rubbing = closing <= RUB + AGAIN && a.rub > 0 && b.rub > 0;
   a.rub = b.rub = 0.25;
   const force = rubbing ? 0.01 : Math.max(closing, 0.01);
   const sideOf = (car, sign) => Math.sign((Math.cos(car.heading) * nx - Math.sin(car.heading) * nz) * sign) || 1;

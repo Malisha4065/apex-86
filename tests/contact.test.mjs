@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createAutopilot } from '../src/car/autopilot.js';
 import { CARS } from '../src/car/cars.js';
 import { placeHull } from '../src/car/hull.js';
 import { createCar, stepCar } from '../src/car/physics.js';
+import { createCarVisual } from '../src/car/visual.js';
 import { resolveContact } from '../src/race/contact.js';
+import { createRace } from '../src/race/race.js';
 import { brands, outside, STEP, tracks } from './helpers.mjs';
 
 // How far the car's outline reaches into a barrier, in metres.
@@ -135,4 +138,64 @@ test('a light rub steers nobody off line, and a real hit costs speed', () => {
   back.speed = 35;
   resolveContact([front, back]);
   assert.ok(back.speed < 30 && front.speed > 25, `${back.speed} ${front.speed}`);
+});
+
+// Just enough of a car model to see how the body leans, in degrees.
+function createLean() {
+  const part = () => ({ position: { set() {} }, rotation: { set(x, y, z) { this.z = z; } } });
+  const model = { size: { axle: 1.3, half: 0.8, wheel: 0.31 }, root: part(), chassis: part(), aerial: part(), wheels: [], setFlame() {}, setBrakes() {}, setHeat() {} };
+  const visual = createCarVisual(model);
+  return (car, input) => { visual.update(car, input, STEP); return Math.abs(model.chassis.rotation.z) * 180 / Math.PI; };
+}
+
+test('a long push is one knock, and a new hit is still felt', () => {
+  const [right, left] = [createCar(brands, 300, 0), createCar(brands, 300, 1.7)];
+  let knocks = 0;
+  for (let t = 0; t < 1; t += STEP) {
+    // The left car keeps leaning on the right one, a little harder than a rub.
+    right.speed = left.speed = 40;
+    right.bump = left.bump = 0;
+    right.rub -= STEP;
+    left.rub -= STEP;
+    right.travel = right.heading;
+    left.travel = right.heading - 3.3 / 40;
+    left.x = right.x + brands.tz[right.spot.i] * 1.65;
+    left.z = right.z - brands.tx[right.spot.i] * 1.65;
+    resolveContact([right, left]);
+    if (right.bump > 0.8) knocks += 1;
+  }
+  assert.equal(knocks, 1);
+  left.travel = right.heading - 8 / 40;
+  left.x = right.x + brands.tz[right.spot.i] * 1.65;
+  left.z = right.z - brands.tx[right.spot.i] * 1.65;
+  resolveContact([right, left]);
+  assert.ok(right.bump > 5, `${right.bump}`);
+});
+
+test('a hard hit rocks the body, but no race ever tips a car over', () => {
+  // One hard hit from the side.
+  const car = createCar(brands, 300, 0);
+  const lean = createLean();
+  const still = { steer: 0, throttle: 0, brake: 0, handbrake: false };
+  let most = lean(car, still);
+  Object.assign(car, { bump: 8, bumpSide: 1 });
+  for (let t = 0; t < 1; t += STEP) { most = Math.max(most, lean(car, still)); car.bump = 0; }
+  assert.ok(most > 3, `only ${most.toFixed(1)} degrees`);
+  // A driver who hardly brakes, in the thick of the field.
+  let knocks = 0;
+  for (const [id, track] of Object.entries(tracks)) for (const seed of [1, 2]) {
+    const race = createRace(track, { laps: 2, seed });
+    const auto = createAutopilot(track, { pace: 1.1 });
+    const leans = race.entries.map(createLean);
+    while (race.clock < 20) {
+      const input = auto(race.player.car);
+      race.update({ ...input, throttle: 1, brake: input.brake * 0.3 }, STEP);
+      race.entries.forEach((e, n) => {
+        if (e.car.bump > 0.8) knocks += 1;
+        const degrees = leans[n](e.car, e.input);
+        assert.ok(degrees < 15, `${id}: ${e.who.name} leans ${degrees.toFixed(0)} degrees`);
+      });
+    }
+  }
+  assert.ok(knocks > 50, `${knocks} knocks`);
 });
